@@ -12,13 +12,14 @@ export function* solidLayers(m: VoxelModel, palette: readonly string[]) {
   const rgb = palette.map((c) => new THREE.Color(c));
   yield* surfaceLayers(m, true, (f) => {
     mesh.quad(f);
-    const light = f.d === 1 ? (f.sign > 0 ? 1 : 0.62) : f.d === 0 ? 0.78 : 0.92;
+    const light = (f.d === 1 ? (f.sign > 0 ? 1 : 0.62) : f.d === 0 ? 0.78 : 0.92) * 255;
     const { r, g, b } = rgb[f.ink];
-    for (let i = 0; i < 4; i++) colors.push(r * light, g * light, b * light);
+    const cr = Math.round(r * light), cg = Math.round(g * light), cb = Math.round(b * light);
+    for (let i = 0; i < 4; i++) colors.push(cr, cg, cb);
   });
   yield;
   const geometry = mesh.finish();
   yield;
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("color", new THREE.Uint8BufferAttribute(colors, 3, true));
   return geometry;
 }

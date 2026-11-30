@@ -60,7 +60,8 @@ export function surfaceMesh(m: VoxelModel) {
     finish() {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-      geometry.setIndex(indices);
+      const index = positions.length / 3 <= 65535 ? new Uint16Array(indices) : new Uint32Array(indices);
+      geometry.setIndex(new THREE.BufferAttribute(index, 1));
       return geometry;
     },
   };

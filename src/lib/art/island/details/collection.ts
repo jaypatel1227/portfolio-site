@@ -9,14 +9,15 @@ import { approachReveal } from "../voxel/reveal-math";
 import { advance } from "./work";
 
 type Sculpt = () => Sculpture | Generator<void, Sculpture>;
+type Motion = "orbit" | "flicker" | "hover" | "pulse";
 interface Exhibit extends Obstacle {
-  make: Sculpt; accent?: Sculpt; scale: number; angle?: number; y?: number;
+  make: Sculpt; accent?: Sculpt; scale: number; angle?: number; y?: number; motion?: Motion;
 }
 const exhibits: Exhibit[] = [
-  { make: orrery, r: 1.86, x: -4.6, z: 13.6, scale: 0.038 },
-  { make: bonfire, r: 0.56, x: 8.1, z: -6, scale: 0.043 },
-  { make: plasmaBlade, r: 0.72, x: 7.2, z: 6.6, scale: 0.034, angle: 0.35 },
-  { make: teleporter, r: 1.12, x: -11.3, z: -4.5, scale: 0.041 },
+  { make: orrery, r: 1.86, x: -4.6, z: 13.6, scale: 0.038, motion: "orbit" },
+  { make: bonfire, r: 0.56, x: 8.1, z: -6, scale: 0.043, motion: "flicker" },
+  { make: plasmaBlade, r: 0.72, x: 7.2, z: 6.6, scale: 0.034, angle: 0.35, motion: "hover" },
+  { make: teleporter, r: 1.12, x: -11.3, z: -4.5, scale: 0.041, motion: "pulse" },
   { make: cardFan, accent: jokerCard, r: 0.62, x: -5.2, z: 7.6, scale: 0.017, angle: 0.4 },
   { make: obol, r: 0.22, x: -10.1, z: 3.1, scale: 0.03, y: 0.066 },
   { make: fieldKit, r: 0.28, x: 9.76, z: 0.46, y: 0.88, scale: 0.022, angle: -0.18 },
@@ -62,14 +63,31 @@ export function createCollection(scene: THREE.Scene) {
     },
     update(amount: number, p: Point, dt: number, time: number) {
       for (const e of entries) if (e.mesh) {
-        e.amount = approachReveal(e.amount, near(p, e) ? amount : 0, dt, 0.38);
+        const target = near(p, e) ? amount : 0;
+        if (e.amount === 0 && target === 0) continue;
+        e.amount = approachReveal(e.amount, target, dt, 0.38);
         e.mesh.visible = e.amount > 0;
-        e.mesh.scale.setScalar(e.amount * e.scale);
-        if (e.moving && e.mesh.visible) {
-          const pop = Math.max(0, Math.sin(time * 1.9)) ** 6;
-          e.moving.position.y = 4 * pop;
-          e.moving.rotation.z = -0.085 * pop;
-          e.moving.rotation.y = 0.055 * Math.sin(time * 1.9);
+        const baseScale = e.amount * e.scale;
+        e.mesh.scale.setScalar(baseScale);
+        if (!e.mesh.visible) continue;
+        const baseY = e.y ?? e.scale / 2;
+        if (e.motion === "orbit") {
+          e.mesh.rotation.y = (e.angle ?? 0) + time * 0.16;
+        } else if (e.motion === "flicker") {
+          const flutter = 1 + (Math.sin(time * 7.2) * 0.6 + Math.sin(time * 11.7) * 0.4) * 0.018;
+          e.mesh.scale.y = baseScale * flutter;
+        } else if (e.motion === "hover") {
+          e.mesh.position.y = baseY + Math.sin(time * 2.1) * 0.022;
+          e.mesh.rotation.z = Math.sin(time * 1.4) * 0.015;
+        } else if (e.motion === "pulse") {
+          const breath = 1 + Math.sin(time * 2.6) * 0.008;
+          e.mesh.scale.set(baseScale * breath, baseScale * (2 - breath), baseScale * breath);
+        }
+        if (e.moving) {
+          const sway = Math.sin(time * 1.8);
+          e.moving.position.y = 1.6 + Math.sin(time * 2.4) * 1.1;
+          e.moving.rotation.z = -0.045 * sway;
+          e.moving.rotation.y = 0.07 * Math.cos(time * 1.3);
         }
       }
     },

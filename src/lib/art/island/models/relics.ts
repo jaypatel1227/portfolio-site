@@ -2,55 +2,55 @@ import { sculpture } from "./sculpt";
 
 export function bonfire() {
   const s = sculpture(31, 41, 27);
-  // Dark ash bed with pale charred bones, ribs and skulls emerging around the mound.
-  s.orb([0, 1, 0], [14, 2, 11], (x, _y, z) => {
-    const r = Math.hypot(x / 14, z / 11);
-    return r > 0.82 ? "#3d353a" : r > 0.55 ? "#52464a" : "#6c4b42";
+  // Sculpted volcanic ash basin with warm ember core and slender weathered bone shards.
+  s.orb([0, 1, 0], [13, 2, 10], (x, _y, z) => {
+    const r = Math.hypot(x / 13, z / 10);
+    return r > 0.84 ? "#2f2a31" : r > 0.56 ? "#453d44" : "#613e38";
   });
-  s.orb([0, 3, 0], [10, 3, 8], (x, y, z) =>
-    y > 1 && Math.hypot(x, z) < 5 ? "#8b4b38" : (x + z) % 3 === 0 ? "#685c5d" : "#4a3f44");
+  s.orb([0, 3, 0], [8, 2, 7], (x, y, z) => {
+    const r = Math.hypot(x, z);
+    return r < 3.6 && y >= 2 ? "#c45633" : r < 5.4 ? "#7d3e34" : (x + z) % 3 === 0 ? "#5a5054" : "#3f373e";
+  });
   for (const [x0, z0, x1, z1, y0, y1] of [
-    [-11, -3, -3, 2, 2, 5], [10, -4, 3, 1, 2, 5], [-8, 7, -2, 2, 2, 5],
-    [9, 6, 3, 2, 2, 5], [-4, -8, 1, -2, 2, 5], [4, 8, -1, 3, 2, 4],
+    [-10, -2, -3, 1, 2, 4], [9, -3, 3, 1, 2, 4], [-7, 6, -2, 2, 2, 4],
+    [8, 5, 3, 2, 2, 4], [-3, -7, 1, -2, 2, 4],
   ]) {
-    s.rod([x0, y0, z0], [x1, y1, z1], 1, "#d8cbb8");
-    s.orb([x0, y0, z0], [2, 1, 2], "#efe4d2");
+    s.rod([x0, y0, z0], [x1, y1, z1], 0, "#cfc3b2");
+    s.dot(x0, y0, z0, "#e5dac8");
   }
-  for (const [sx, sy, sz] of [[-7, 4, 4], [7, 4, -2], [2, 4, 7]]) {
-    s.orb([sx, sy, sz], [2, 2, 2], "#e2d5c1");
-    s.dot(sx, sy, sz + 2, "#393036");
-    s.dot(sx + 1, sy, sz + 2, "#393036");
+  for (const [sx, sy, sz] of [[-6, 3, 3], [6, 3, -2]]) {
+    s.orb([sx, sy, sz], [2, 1, 2], "#d8cbb8");
+    s.dot(sx, sy, sz + 1, "#352d33");
   }
-  // Multi-tiered roaring flames hugging the lower blade.
-  for (const [x, z, h, w] of [[0, 0, 19, 4], [4, 1, 13, 3], [-4, -1, 15, 3], [1, 4, 11, 2], [-2, -4, 12, 2]]) {
+  // Delicate tapered flame tongues licking the lower blade without obscuring the silhouette.
+  for (const [x, z, h, w] of [[0, 0, 15, 3], [3, 1, 11, 2], [-3, -1, 12, 2], [1, 3, 9, 1], [-2, -3, 10, 1]]) {
     for (let y = 4; y < h; y++) {
       const t = (y - 4) / (h - 4);
-      const r = Math.max(1, Math.round(w * (1 - t * 0.78)));
-      const sway = Math.round(Math.sin(y * 0.52 + x) * (1 + t));
-      s.orb([x + sway, y, z], [r, 1, r], (px, _py, pz) =>
-        Math.hypot(px, pz) < r * 0.55 && y < h - 4 ? "#fff0a6" : y < 12 ? "#ff9b3d" : "#e3552b");
+      const r = Math.max(0, Math.round(w * (1 - t * 0.9)));
+      const sway = Math.round(Math.sin(y * 0.6 + x) * (0.6 + t * 1.1));
+      if (r === 0) s.dot(x + sway, y, z, y < 10 ? "#ff9e42" : "#e35a2f");
+      else s.orb([x + sway, y, z], [r, 0, r], (px, _py, pz) =>
+        Math.hypot(px, pz) < r * 0.5 && y < h - 3 ? "#fff2b3" : y < 10 ? "#ff9e42" : "#d9502c");
     }
   }
-  // Iconic coiled iron sword planted at a dramatic tilt: helical blade, curved quillons, wrapped grip.
-  for (let y = 5; y <= 28; y++) {
-    const cx = Math.round((y - 6) * 0.18);
-    const phase = (y - 5) * 0.58;
-    const tx = Math.round(1.9 * Math.cos(phase));
-    const tz = Math.round(1.6 * Math.sin(phase));
-    const hot = y < 14;
-    s.box(cx - 1, y, -1, cx + 1, y, 0, hot ? "#6a433e" : "#3b3842");
-    s.orb([cx + tx, y, tz], [1, 0, 1], hot ? "#ffae5c" : "#8b8382");
-    s.dot(cx - tx, y, -tz, hot ? "#d6683c" : "#55505c");
+  // Slender coiled dark-iron sword planted at an iconic tilt: crisp helical twist, swept S-guard, pommel.
+  for (let y = 5; y <= 29; y++) {
+    const cx = Math.round((y - 6) * 0.16);
+    const phase = (y - 5) * 0.62;
+    const tx = Math.round(1.7 * Math.cos(phase));
+    const tz = Math.round(1.4 * Math.sin(phase));
+    const hot = y < 12;
+    s.box(cx, y, 0, cx, y, 0, hot ? "#7a443a" : "#3a3946");
+    s.dot(cx + tx, y, tz, hot ? "#ffb366" : "#9c9698");
+    s.dot(cx - tx, y, -tz, hot ? "#c95f38" : "#565363");
   }
-  // Swept S-arched crossguard with curled finials.
-  s.rod([-3, 26, 0], [4, 29, 0], 1, "#554b4d");
-  s.rod([4, 29, 0], [11, 27, 0], 1, "#9a8a78");
-  s.dot(-4, 25, 0, "#8b7c6d");
-  s.dot(12, 26, 0, "#b8a68e");
-  // Grip & pommel.
-  s.rod([4, 29, 0], [6, 37, 0], 1, "#5c3f34");
-  for (let y = 30; y <= 36; y += 2) s.dot(5 + Number(y >= 34), y, 1, "#c09866");
-  s.orb([6, 38, 0], [2, 2, 2], "#b8a384");
+  s.rod([-3, 27, 0], [4, 30, 0], 1, "#4e474d");
+  s.rod([4, 30, 0], [11, 28, 0], 1, "#8d8278");
+  s.dot(-4, 26, 0, "#7c726c");
+  s.dot(12, 27, 0, "#b0a292");
+  s.rod([4, 30, 0], [6, 37, 0], 1, "#523a33");
+  for (let y = 31; y <= 36; y += 2) s.dot(5 + Number(y >= 34), y, 1, "#b89568");
+  s.orb([6, 38, 0], [2, 1, 2], "#a89882");
   return s;
 }
 
@@ -145,29 +145,30 @@ export function teleporter() {
       }
     }
   }
-  // Ring of small stone nodules around the platform.
+  // Ring of subtle carved basalt runes around the platform.
   for (let i = 0; i < 8; i++) {
     const a = i * Math.PI / 4, x = Math.round(Math.sin(a) * 16), z = Math.round(Math.cos(a) * 11);
-    s.orb([x, 6, z], [1, 1, 1], "#7b6c88");
+    s.dot(x, 6, z, i % 2 ? "#8c7a9c" : "#626a8a");
   }
-  // Central floating crimson-orange energy core above its stone socket.
-  s.orb([0, 7, -1], [5, 2, 5], "#454c68");
-  s.orb([0, 11, -1], [3, 4, 3], (x, y, z) =>
-    Math.hypot(x, y, z) < 1.8 ? "#ffd79c" : y > 0 ? "#f26b5e" : "#b53c4c");
-  s.dot(0, 15, -1, "#ffbe8c");
-  // Four-string ukulele resting across the front lip: clear figure-8 body, soundhole, frets, pegs.
-  s.orb([-10, 8, 16], [5, 2, 4], "#874736"); s.orb([-3, 8, 14], [4, 2, 3], "#9e5c44");
-  s.orb([-10, 10, 16], [5, 1, 4], "#ba7150"); s.orb([-3, 10, 14], [4, 1, 3], "#ba7150");
-  s.orb([-4, 11, 14], [2, 1, 2], "#2f242c");
-  s.box(-10, 11, 15, -9, 11, 17, "#4b322f");
-  s.rod([0, 10, 13], [13, 10, 7], 1, "#5c3b3c");
-  s.box(12, 10, 4, 16, 11, 8, "#8c4e44");
-  for (let k = 1; k <= 4; k++) {
-    s.dot(Math.round(k * 2.8), 11, Math.round(13 - k * 1.4), "#d9ccb4");
+  // Central floating faceted ember-crystal core above its carved stone socket.
+  s.orb([0, 6, -1], [5, 1, 5], "#454c68");
+  for (let dy = -4; dy <= 4; dy++) {
+    const rad = Math.max(0, 3 - Math.abs(dy));
+    for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) {
+      if (Math.abs(dx) + Math.abs(dz) > rad) continue;
+      const inner = Math.abs(dx) + Math.abs(dz) + Math.abs(dy) <= 1;
+      s.dot(dx, 13 + dy, -1 + dz, inner ? "#ffe7b3" : dy >= 0 ? "#f2735e" : "#b84052");
+    }
   }
-  s.rod([-9, 12, 17], [14, 12, 7], 0, "#e6d2b5");
-  s.rod([-9, 12, 15], [14, 12, 5], 0, "#cabca6");
-  for (const x of [13, 15]) for (const z of [4, 9]) s.dot(x, 11, z, "#d4d8d2");
+  // Tasteful miniature koa ukulele resting neatly across the front rim.
+  s.orb([-8, 7, 15], [4, 1, 3], "#8e4d39"); s.orb([-3, 7, 13], [3, 1, 2], "#a86448");
+  s.orb([-8, 8, 15], [4, 0, 3], "#ba7452"); s.orb([-3, 8, 13], [3, 0, 2], "#ba7452");
+  s.orb([-4, 9, 13], [1, 0, 1], "#2e242c");
+  s.dot(-8, 9, 15, "#4a3330");
+  s.rod([0, 8, 12], [11, 8, 7], 0, "#5c3b3c");
+  s.box(10, 8, 5, 13, 9, 8, "#8c4e44");
+  s.rod([-7, 9, 15], [11, 9, 7], 0, "#e2ceb0");
+  for (const x of [11, 12]) for (const z of [5, 8]) s.dot(x, 9, z, "#d4d8d2");
   return s;
 }
 

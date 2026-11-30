@@ -7,12 +7,19 @@ export function* orrery() {
   s.orb([0, 1, 0], [14, 2, 12], shadow);
   s.orb([0, 3, 0], [12, 2, 10], (x, _y, z) => Math.hypot(x, z * 1.2) > 8 && Math.cos(Math.atan2(z, x) * 12) > 0.4 ? rim : brass);
   s.orb([0, 5, 0], [7, 1, 6], "#665047");
+  // Slender concentric brass orbital rings framing the mechanical base.
+  for (const [rx, rz, ink] of [[24, 20, brass], [36, 30, "#7b6244"]] as const) {
+    for (let i = 0; i < 96; i++) {
+      const a = i * Math.PI * 2 / 96;
+      s.dot(Math.round(Math.cos(a) * rx), 5, Math.round(Math.sin(a) * rz), i % 8 === 0 ? rim : ink);
+    }
+  }
   s.box(-1, 4, -1, 1, 15, 1, rim);
   yield;
   function pin(x: number, y: number, z: number) {
     const elbow: XYZ = [Math.round(x * 0.55 - z * 0.15), 6, Math.round(z * 0.55 + x * 0.15)];
-    s.rod([0, 5, 0], elbow, 1, brass); s.rod(elbow, [x, 6, z], 1, brass);
-    s.orb(elbow, [2, 1, 2], rim);
+    s.rod([0, 5, 0], elbow, 0, brass); s.rod(elbow, [x, 6, z], 0, brass);
+    s.orb(elbow, [1, 1, 1], rim);
     s.rod([x, 6, z], [x, y, z], 0, rim);
   }
   function body(at: XYZ, r: number, ink: (x: number, y: number, z: number) => string | null) {
