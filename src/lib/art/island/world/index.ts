@@ -113,7 +113,7 @@ export function createWorld(seed: number) {
   shadow.rotateX(-Math.PI / 2); shadow.position.y = 0.05; scene.add(shadow);
   const fireflies = createFireflies(scene, rng);
   return {
-    scene, obstacles, walker, shadow, sky,
+    scene, obstacles: [...obstacles, ...exhibitFootprints], walker, shadow, sky,
     carryDelta, floorHeight: (p: { x: number; z: number }) => trackContact(p) ? TRACK.height : 0,
     dispose() { details.dispose(); disposeScene(scene); },
     get detailCount() { return details.built; },
