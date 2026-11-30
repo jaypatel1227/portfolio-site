@@ -36,11 +36,26 @@ export function createPlayer(home: Point, obstacles: readonly Obstacle[]) {
         const dx = target.x - position.x, dz = target.z - position.z, distance = Math.hypot(dx, dz);
         if (distance > 0) facing = Math.atan2(dx, dz);
         const step = Math.min(distance, budget);
-        if (distance > budget) {
-          Object.assign(position, movePlayer(position, { x: dx * step / distance, z: dz * step / distance }, obstacles, PLAYER.worldRadius));
-        } else Object.assign(position, target);
+        if (step < distance) {
+          const move = (length: number) => movePlayer(position, { x: dx * length / distance, z: dz * length / distance }, obstacles, PLAYER.worldRadius);
+          const travel = (next: Point) => Math.hypot(next.x - position.x, next.z - position.z);
+          let next = move(step);
+          if (travel(next) > step + 1e-9) {
+            let low = 0, high = step;
+            next = { ...position };
+            for (let i = 0; i < 12; i++) {
+              const mid = (low + high) / 2, candidate = move(mid);
+              if (travel(candidate) > step) high = mid;
+              else { low = mid; next = candidate; }
+            }
+          }
+          moved += travel(next);
+          Object.assign(position, next);
+          break;
+        }
+        Object.assign(position, target);
         moved += step; budget -= step;
-        if (step < distance || trail.length === 1) break;
+        if (trail.length === 1) break;
         trail.pop();
       }
       steps += moved * PLAYER.stepRate;
