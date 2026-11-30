@@ -11,7 +11,20 @@ import { pine } from "./pine.ts";
 import { rock } from "./rock.ts";
 import { fish, fox, owl, rabbit } from "./animals.ts";
 import { sculpture } from "./sculpt.ts";
+import { fieldKit } from "./relics.ts";
 import { voxel } from "../voxel/grid.ts";
+
+void it("keeps the first-aid cabinet front opening hollow so interior shelves and kits are visible", () => {
+  const { voxels } = fieldKit();
+  const cx = Math.floor(voxels.width / 2), cz = Math.floor(voxels.depth / 2);
+  for (const x of [-4, 0, 4]) {
+    assert.equal(voxel(voxels, cx + x, 9, cz + 3), 0);
+    assert.equal(voxel(voxels, cx + x, 21, cz + 3), 0);
+    assert.ok(voxel(voxels, cx + x, 9, cz - 4) > 0);
+  }
+  assert.ok(voxel(voxels, cx - 4, 9, cz + 2) > 0);
+  assert.ok(voxel(voxels, cx + 4, 9, cz + 2) > 0);
+});
 
 void it("keeps flat orbs round along their nonzero axes", () => {
   const s = sculpture(3, 3, 3);

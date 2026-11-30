@@ -174,14 +174,19 @@ export function teleporter() {
 
 export function fieldKit() {
   const s = sculpture(29, 34, 15);
-  // Wall-mounted L4D2 First Aid Cabinet: steel backplate, open white enamel box, red cross header,
+  // Wall-mounted L4D2 First Aid Cabinet: steel backplate, open hollow enamel box, red cross header,
   // two upright red First Aid Kits on the lower shelf, and pain pills + bandages on the upper shelf.
   s.box(-10, 1, -6, 10, 32, -5, "#8f989e");
   for (const [bx, by] of [[-9, 3], [9, 3], [-9, 30], [9, 30]]) s.dot(bx, by, -4, "#4b5259");
-  s.box(-9, 2, -5, 9, 31, 3, "#dce0dc");
-  s.box(-8, 3, -4, 8, 25, 3, "#363e47");
-  s.box(-8, 17, -4, 8, 18, 2, "#a9b2b5");
-  s.box(-8, 3, -4, 8, 3, 2, "#8f989e");
+  // Hollow cabinet shell: dark steel interior back wall, enamel side walls, bottom, and top header.
+  s.box(-9, 2, -5, 9, 31, -4, "#dce0dc");
+  s.box(-8, 3, -4, 8, 25, -4, "#363e47");
+  s.box(-9, 2, -4, -9, 31, 3, "#dce0dc");
+  s.box(9, 2, -4, 9, 31, 3, "#dce0dc");
+  s.box(-9, 2, -4, 9, 2, 3, "#dce0dc");
+  s.box(-9, 26, -4, 9, 31, 3, "#dce0dc");
+  s.box(-8, 17, -3, 8, 18, 2, "#a9b2b5");
+  s.box(-8, 3, -3, 8, 3, 2, "#8f989e");
   s.box(-9, 26, 3, 9, 31, 4, "#f1f2ec");
   s.box(-9, 31, -5, 9, 32, 4, "#bfc7c6");
   s.box(-1, 27, 4, 1, 30, 4, "#cc2e30");
