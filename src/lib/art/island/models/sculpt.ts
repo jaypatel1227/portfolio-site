@@ -19,7 +19,7 @@ export function sculpture(width: number, height: number, depth: number) {
   }
   function orb([cx, cy, cz]: XYZ, [rx, ry, rz]: XYZ, ink: string | ((x: number, y: number, z: number) => string | null)) {
     for (let y = -ry; y <= ry; y++) for (let z = -rz; z <= rz; z++) for (let x = -rx; x <= rx; x++) {
-      if ((x / rx) ** 2 + (y / ry) ** 2 + (z / rz) ** 2 > 1) continue;
+      if ((x / (rx || 1)) ** 2 + (y / (ry || 1)) ** 2 + (z / (rz || 1)) ** 2 > 1) continue;
       const color = typeof ink === "string" ? ink : ink(x, y, z);
       if (color) dot(cx + x, cy + y, cz + z, color);
     }

@@ -10,6 +10,18 @@ import { lantern, sign } from "./props.ts";
 import { pine } from "./pine.ts";
 import { rock } from "./rock.ts";
 import { fish, fox, owl, rabbit } from "./animals.ts";
+import { sculpture } from "./sculpt.ts";
+import { voxel } from "../voxel/grid.ts";
+
+void it("keeps flat orbs round along their nonzero axes", () => {
+  const s = sculpture(3, 3, 3);
+  s.orb([0, 1, 0], [1, 0, 1], "#ffffff");
+  assert.equal(voxel(s.voxels, 1, 1, 1), 1);
+  assert.equal(voxel(s.voxels, 1, 1, 0), 1);
+  assert.equal(voxel(s.voxels, 0, 1, 0), 0);
+  assert.equal(voxel(s.voxels, 1, 0, 1), 0);
+  assert.equal(s.voxels.cells.filter(Boolean).length, 5);
+});
 
 void it("preserves the established seed's voxel artwork", () => {
   const snapshots = [
