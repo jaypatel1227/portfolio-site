@@ -1,7 +1,8 @@
 import { it } from "node:test";
 import assert from "node:assert/strict";
 import { detailModel } from "./detail.ts";
-import { fill, model } from "./grid.ts";
+import { fill, model, voxel } from "./grid.ts";
+import { cabin } from "../models/cabin.ts";
 import { smallPlaces } from "../details/places.ts";
 
 void it("doubles voxel density deterministically while adding material detail", () => {
@@ -16,6 +17,18 @@ void it("doubles voxel density deterministically while adding material detail", 
 });
 void it("keeps empty models empty", () => {
   assert.ok(detailModel(model(2, 2, 2), 2, "oak").cells.every((index) => index === 0));
+});
+
+void it("preserves exposed roof tiles next to the chimney while detailing the shaft", () => {
+  const base = cabin(), detailed = detailModel(base, 2026, "cabin");
+  const roof = [29, 24, 7];
+  assert.equal(voxel(base, ...roof), 13);
+  assert.equal(voxel(base, roof[0], roof[1] + 1, roof[2]), 0);
+  for (const dx of [0, 1]) for (const dz of [0, 1]) {
+    assert.ok([12, 13].includes(voxel(detailed, roof[0] * 2 + dx, roof[1] * 2 + 1, roof[2] * 2 + dz)));
+  }
+  assert.equal(voxel(detailed, 53, 55, 20), 4);
+  assert.equal(voxel(detailed, 53, 54, 20), 13);
 });
 
 void it("rejects invalid source dimensions", () => {

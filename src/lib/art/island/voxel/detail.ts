@@ -13,6 +13,7 @@ export function* detailLayers(base: VoxelModel, seed: number, kind: DetailKind) 
   const m = model(mw, bh * 2, md);
   const cells = m.cells, bcells = base.cells;
   const halfW = (mw - 1) / 2, halfD = (md - 1) / 2;
+  const chimneyX = Math.floor(bw / 2) + 9, chimneyZ = Math.floor(bd / 2) - 5;
   const rockCutoff = bh * 0.48;
   const groundTop = bh - 1;
   const rowStride = mw, layerStride = mw * md;
@@ -43,6 +44,7 @@ export function* detailLayers(base: VoxelModel, seed: number, kind: DetailKind) 
           cells[i11] = baseIndex; cells[i11 + 1] = baseIndex;
           continue;
         }
+        const chimney = kind === "cabin" && oy >= 24 && oy < 32 && Math.abs(ox - chimneyX) < 3 && Math.abs(oz - chimneyZ) < 3;
         for (let dy = 0; dy < 2; dy++) {
           const y = y0 + dy, py = y / 2;
           const yOff = y * layerStride;
@@ -66,7 +68,7 @@ export function* detailLayers(base: VoxelModel, seed: number, kind: DetailKind) 
               } else if (kind === "cabin") {
                 if (index === 3 && py < 18 && y % 8 === 0 && Math.abs(px) < 11) index = 2;
                 if (index === 13 && py >= 18 && (z + Math.floor(y / 6) * 7) % 17 === 0 && y % 6 > 0) index = 12;
-                if (px >= 6 && px <= 12 && pz >= -8 && pz <= -2 && py >= 24 && py < 32) index = y % 6 === 0 || (x + z + Math.floor(y / 6) * 4) % 12 === 0 ? 13 : 4;
+                if (chimney) index = y % 6 === 0 || (x + z + Math.floor(y / 6) * 4) % 12 === 0 ? 13 : 4;
                 if (index === 17 && noise < 22) index = 18;
               } else if (kind === "rock") {
                 if (py > rockCutoff) {
