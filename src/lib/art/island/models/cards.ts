@@ -97,11 +97,15 @@ export function jokerCard() {
   return s;
 }
 
-export function cardFan() {
+export function* cardFan() {
   const s = sculpture(75, 58, 51);
   s.orb([0, 1, 1], [35, 3, 21], (x, y, z) => y < 0 ? black : y === 0 ? "#b89050" :
     (x / 32) ** 2 + (z / 18) ** 2 > 0.96 ? "#9aa882" : "#2b665d");
-  card(s, -13, -5, 0.37, "back"); card(s, 13, -1, -0.34, "ace");
+  yield;
+  card(s, -13, -5, 0.37, "back");
+  yield;
+  card(s, 13, -1, -0.34, "ace");
+  yield;
   for (const [cx, cz, count, ink] of [[-19, 12, 3, shade], [17, 13, 2, blue]] as const) {
     for (let i = 0; i < count; i++) for (let z = -5; z <= 5; z++) for (let x = -5; x <= 5; x++) {
       const r = Math.hypot(x, z);

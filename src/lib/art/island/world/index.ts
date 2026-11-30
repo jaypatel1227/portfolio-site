@@ -91,7 +91,7 @@ export function createWorld(seed: number) {
   const grassView = createReveal([grassMesh], 13);
   const projection = new THREE.Matrix4(), frustum = new THREE.Frustum();
   const life = createLife(seed, batch, sky, obstacles, { pines, oak, grass: grassMesh, mushrooms, flora, lamps: lanterns, pools }, frustum);
-  const details = createDetails(seed, batch, scene, sky, clearings, [
+  const details = createDetails(seed, batch.layers, scene, sky, clearings, [
     { kind: "ground", mesh: ground, base: groundVoxels },
     { kind: "oak", mesh: oak, base: oakVoxels },
     { kind: "cabin", mesh: cabinMesh, base: cabinVoxels },

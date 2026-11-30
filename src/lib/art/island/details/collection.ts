@@ -8,8 +8,9 @@ import { solidLayers } from "../voxel/solid";
 import { approachReveal } from "../voxel/reveal-math";
 import { advance } from "./work";
 
+type Sculpt = () => Sculpture | Generator<void, Sculpture>;
 interface Exhibit extends Obstacle {
-  make: () => Sculpture; accent?: () => Sculpture; scale: number; angle?: number; y?: number;
+  make: Sculpt; accent?: Sculpt; scale: number; angle?: number; y?: number;
 }
 const exhibits: Exhibit[] = [
   { make: orrery, r: 1.86, x: -4.6, z: 13.6, scale: 0.038 },
@@ -26,8 +27,10 @@ const exhibits: Exhibit[] = [
 export const exhibitFootprints: readonly Obstacle[] = exhibits;
 
 function* buildParts(e: Exhibit) {
-  const bake = function* (make: () => Sculpture) {
-    const { voxels, palette } = make();
+  const bake = function* (make: Sculpt) {
+    const work = make();
+    const { voxels, palette } = "voxels" in work ? work : yield* work;
+    yield;
     return yield* solidLayers(voxels, palette);
   };
   const base = yield* bake(e.make);

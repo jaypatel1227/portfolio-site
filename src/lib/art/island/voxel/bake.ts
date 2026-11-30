@@ -22,21 +22,27 @@ export function bakeStack(m: VoxelModel, palette: readonly string[], options?: {
 /** Paint the stack's bands onto its outer shell, not a full alpha-tested plane per slice. */
 export function* bakeLayers(m: VoxelModel, palette: readonly string[], { topTint = 0.18 }: { topTint?: number } = {}) {
   if (!Number.isFinite(topTint) || topTint < 0 || topTint > 1) throw new RangeError("Top tint must be between zero and one");
-  const faces: Face[] = [];
+  const byHeight: Face[][] = [];
   let area = 0, widest = 1;
   yield* surfaceLayers(m, false, (f) => {
-    faces.push(f); area += f.w * f.h; widest = Math.max(widest, f.w);
+    (byHeight[f.h] ??= []).push(f); area += f.w * f.h; widest = Math.max(widest, f.w);
   });
 
   // Tallest shelves first; nearest filtering without mipmaps needs no gutters.
-  faces.sort((a, b) => b.h - a.h);
   const width = Math.max(widest, Math.ceil(Math.sqrt(area)));
   let x = 0, y = 0, row = 0;
   function place(f: Face) {
     if (x + f.w > width) { x = 0; y += row; row = 0; }
     x += f.w; row = Math.max(row, f.h);
   }
-  for (const f of faces) place(f);
+  const faces: Face[] = [];
+  for (let h = byHeight.length - 1; h > 0; h--) {
+    for (const f of byHeight[h] ?? []) {
+      if (faces.length % 128 === 0) yield;
+      faces.push(f);
+      place(f);
+    }
+  }
   const height = Math.max(1, y + row), pixels = new Uint8Array(4 * width * height);
   x = y = row = 0;
   const sky = new THREE.Color("#98b6c5"), shade = new THREE.Color();
@@ -84,9 +90,11 @@ export function* bakeLayers(m: VoxelModel, palette: readonly string[], { topTint
     mesh.quad(f);
     uv.push(left / width, y / height, x / width, y / height, x / width, (y + f.h) / height, left / width, (y + f.h) / height);
   }
+  yield;
   const texture = new THREE.DataTexture(pixels, width, height);
   pixelFilters(texture); texture.needsUpdate = true;
   const geometry = mesh.finish();
+  yield;
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   return { geometry, material: new THREE.MeshBasicMaterial({ map: texture }) };
 }

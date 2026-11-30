@@ -54,7 +54,7 @@ export function bonfire() {
   return s;
 }
 
-export function plasmaBlade() {
+export function* plasmaBlade() {
   const s = sculpture(79, 87, 29);
   // Subtle dark basalt cradle leaving the Covenant hilt and emitters clearly visible.
   for (const [x, z, w, h] of [[-5, -2, 8, 4], [5, 1, 7, 3], [0, -4, 6, 6]]) {
@@ -91,6 +91,7 @@ export function plasmaBlade() {
     [1.00, 5, 5],
   ];
   for (const side of [-1, 1]) {
+    yield;
     const length = side > 0 ? 75 : 73;
     const rows = Array.from({ length: length + 1 }, (_, y) => {
       const t = y / length, k = outline.findIndex((p, i) => i > 0 && p[0] >= t);

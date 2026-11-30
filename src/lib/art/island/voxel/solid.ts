@@ -16,7 +16,9 @@ export function* solidLayers(m: VoxelModel, palette: readonly string[]) {
     const { r, g, b } = rgb[f.ink];
     for (let i = 0; i < 4; i++) colors.push(r * light, g * light, b * light);
   });
+  yield;
   const geometry = mesh.finish();
+  yield;
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   return geometry;
 }

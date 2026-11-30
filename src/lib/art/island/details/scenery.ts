@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { random, trailX, type Obstacle } from "../math";
 import { rock } from "../models/rock";
 import { fill, model } from "../voxel/grid";
-import type { Batch, Spot } from "../voxel/batch";
+import type { BatchLayers, Spot } from "../voxel/batch";
 import { createReveal } from "../voxel/reveal";
 
-export function createScenery(seed: number, batch: Batch, obstacles: Obstacle[]) {
+export function* buildScenery(seed: number, batch: BatchLayers, obstacles: Obstacle[]) {
   const rng = random(seed + 300);
   const flower = model(9, 12, 9);
   fill(flower, (x, y, z) => {
@@ -50,9 +50,23 @@ export function createScenery(seed: number, batch: Batch, obstacles: Obstacle[])
   });
   const bug = model(5, 3, 7);
   fill(bug, (x, y, z) => (x / 2) ** 2 + (z / 3) ** 2 < 1 && y < 2 ? z >= 2 || x === 0 || z === -1 && y > 0 ? 2 : 19 : 0);
-  const bugs = batch(bug, flowers.slice(0, 12).map((o) => ({ ...o, scale: 0.012 })));
+  function* add(...args: Parameters<BatchLayers>) {
+    const mesh = yield* batch(...args);
+    mesh.visible = false;
+    return mesh;
+  }
+  const bugs = yield* add(bug, flowers.slice(0, 12).map((o) => ({ ...o, scale: 0.012 })));
   bugs.frustumCulled = false;
-  const meshes = [batch(flower, flowers), batch(clover, flowers.map((o) => ({ ...o, x: o.x + 0.2, scale: 0.025 }))), batch(pebble, pebbleSpots), batch(footprint, prints), batch(reed, [{ x: -11.7, z: 2.7, scale: 0.038 }, { x: -4.8, z: -0.7, scale: 0.035 }, { x: -7, z: -2.2, scale: 0.043 }]), batch(pad, [{ x: -7.8, z: -0.5, y: 0.14, scale: 0.055 }, { x: -7.1, z: 2.2, y: 0.14, scale: 0.04 }]), batch(rock(seed + 1), shore), bugs];
+  const meshes = [
+    yield* add(flower, flowers),
+    yield* add(clover, flowers.map((o) => ({ ...o, x: o.x + 0.2, scale: 0.025 }))),
+    yield* add(pebble, pebbleSpots),
+    yield* add(footprint, prints),
+    yield* add(reed, [{ x: -11.7, z: 2.7, scale: 0.038 }, { x: -4.8, z: -0.7, scale: 0.035 }, { x: -7, z: -2.2, scale: 0.043 }]),
+    yield* add(pad, [{ x: -7.8, z: -0.5, y: 0.14, scale: 0.055 }, { x: -7.1, z: 2.2, y: 0.14, scale: 0.04 }]),
+    yield* add(rock(seed + 1), shore),
+    bugs,
+  ];
   const matrix = new THREE.Matrix4(), rotation = new THREE.Quaternion(), scale = new THREE.Vector3(0.012, 0.012, 0.012), position = new THREE.Vector3();
   const reveal = createReveal(meshes, 0);
   return {

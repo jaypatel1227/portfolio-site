@@ -1,26 +1,31 @@
-import { createScenery } from "./scenery";
+import { buildScenery } from "./scenery";
 import { createCollection } from "./collection";
 import { advance, buildBudget } from "./work";
-import type { Batch } from "../voxel/batch";
+import type { BatchLayers } from "../voxel/batch";
 import { DETAIL } from "../config";
 import * as THREE from "three";
 import { detailLayers, type DetailKind } from "../voxel/detail";
 import { type Obstacle, type Point } from "../math";
 import { PALETTE } from "../models/palette";
-import { createSmallProps } from "./props";
+import { buildSmallProps } from "./props";
 import { bakeLayers } from "../voxel/bake";
 import { type VoxelModel } from "../voxel/grid";
 import { lodNearby, zoomReveal } from "../voxel/reveal-math";
 import { createLodSwap, normalizeLodGeometry } from "../voxel/lod";
 
 interface Source { kind: DetailKind; mesh: THREE.InstancedMesh; base: VoxelModel }
+type Built<T> = T extends Generator<void, infer R> ? R : never;
 
 function* buildLod(source: Source, seed: number) {
   const detailed = yield* detailLayers(source.base, seed, source.kind);
-  return yield* bakeLayers(detailed, PALETTE);
+  const baked = yield* bakeLayers(detailed, PALETTE);
+  yield;
+  normalizeLodGeometry(baked.geometry, 2);
+  yield;
+  return baked;
 }
 
-export function createDetails(seed: number, batch: Batch, scene: THREE.Scene, sky: THREE.Group, obstacles: Obstacle[], sources: Source[]) {
+export function createDetails(seed: number, batch: BatchLayers, scene: THREE.Scene, sky: THREE.Group, obstacles: Obstacle[], sources: Source[]) {
   const collection = createCollection(scene);
   const position = new THREE.Vector3();
   const entries = sources.map((source) => ({
@@ -39,8 +44,13 @@ export function createDetails(seed: number, batch: Batch, scene: THREE.Scene, sk
     swap: null as ReturnType<typeof createLodSwap> | null,
   }));
   for (const entry of entries) entry.swap = createLodSwap(entry.mesh, null, entry.originals);
-  let scenery: ReturnType<typeof createScenery> | null = null;
-  let small: ReturnType<typeof createSmallProps> | null = null;
+  let scenery: Built<ReturnType<typeof buildScenery>> | null = null;
+  let small: Built<ReturnType<typeof buildSmallProps>> | null = null;
+  const extras = (function* () {
+    scenery = yield* buildScenery(seed, batch, obstacles);
+    yield;
+    small = yield* buildSmallProps(seed, batch, sky);
+  })();
   let scheduled = false, preloading = false, collecting = false, disposed = false, zoomed = false;
   let latestPlayer: Point = { x: 0, z: 0 };
   const distance = (matrix: THREE.Matrix4): number => {
@@ -64,7 +74,6 @@ export function createDetails(seed: number, batch: Batch, scene: THREE.Scene, sk
       if (!step.done) return;
       const baked = step.value;
       entry.work = null;
-      normalizeLodGeometry(baked.geometry, 2);
       const baseMaterial = entry.mesh.material as THREE.MeshBasicMaterial;
       baked.material.onBeforeCompile = baseMaterial.onBeforeCompile.bind(baseMaterial);
       baked.material.customProgramCacheKey = baseMaterial.customProgramCacheKey.bind(baseMaterial);
@@ -73,8 +82,7 @@ export function createDetails(seed: number, batch: Batch, scene: THREE.Scene, sk
       entry.high.visible = false; entry.high.frustumCulled = false;
       entry.swap = createLodSwap(entry.mesh, entry.high, entry.originals);
       entry.mesh.parent!.add(entry.high);
-    } else if (!scenery) scenery = createScenery(seed, batch, obstacles);
-    else if (!small) small = createSmallProps(seed, batch, sky);
+    } else if (!small) advance(extras, end);
   }
   return {
     dispose() { disposed = true; },
