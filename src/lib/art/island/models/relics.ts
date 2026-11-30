@@ -172,36 +172,41 @@ export function teleporter() {
 }
 
 export function fieldKit() {
-  const s = sculpture(31, 23, 13);
-  for (let y = 1; y <= 16; y++) for (let z = -5; z <= 5; z++) for (let x = -13; x <= 13; x++) {
-    const fold = Math.max(0, Math.abs(x) - 9) ** 2 + Math.max(0, Math.abs(y - 8) - 4) ** 2 + Math.max(0, Math.abs(z) - 2) ** 2;
-    if (fold <= 23) s.dot(x, y, z, y < 3 ? "#6c363a" : fold > 17 || z < -3 ? "#b03d3e" : "#d44c47");
+  const s = sculpture(29, 34, 15);
+  // Wall-mounted L4D2 First Aid Cabinet: steel backplate, open white enamel box, red cross header,
+  // two upright red First Aid Kits on the lower shelf, and pain pills + bandages on the upper shelf.
+  s.box(-10, 1, -6, 10, 32, -5, "#8f989e");
+  for (const [bx, by] of [[-9, 3], [9, 3], [-9, 30], [9, 30]]) s.dot(bx, by, -4, "#4b5259");
+  s.box(-9, 2, -5, 9, 31, 3, "#dce0dc");
+  s.box(-8, 3, -4, 8, 25, 3, "#363e47");
+  s.box(-8, 17, -4, 8, 18, 2, "#a9b2b5");
+  s.box(-8, 3, -4, 8, 3, 2, "#8f989e");
+  s.box(-9, 26, 3, 9, 31, 4, "#f1f2ec");
+  s.box(-9, 31, -5, 9, 32, 4, "#bfc7c6");
+  s.box(-1, 27, 4, 1, 30, 4, "#cc2e30");
+  s.box(-3, 28, 4, 3, 29, 4, "#cc2e30");
+  s.box(-9, 25, 3, 9, 25, 4, "#b83536");
+  s.box(-9, 2, 3, 9, 2, 4, "#aeb7b9");
+  for (const kx of [-4, 4]) {
+    s.box(kx - 3, 4, -3, kx + 3, 14, 1, "#c83534");
+    s.box(kx - 3, 4, 2, kx + 3, 14, 2, "#de443f");
+    s.box(kx - 2, 6, 2, kx + 2, 12, 2, "#f5efe1");
+    s.box(kx, 7, 2, kx, 11, 2, "#c82d2f");
+    s.box(kx - 1, 9, 2, kx + 1, 9, 2, "#c82d2f");
+    s.box(kx - 1, 15, -1, kx + 1, 16, 1, "#353136");
   }
-  // Molded reinforcement straps & clasps.
-  for (const x of [-9, 9]) {
-    s.box(x, 2, -5, x + 1, 14, -4, "#543a3c");
-    s.box(x, 14, -4, x + 1, 16, 4, "#6f4443");
-    s.box(x, 3, 5, x, 14, 5, "#8f383a");
-  }
-  // Raised front panel with crisp white emblem and bold centered red cross.
-  s.box(-10, 4, 5, 10, 14, 5, "#cc433e");
-  s.box(-10, 4, 6, 10, 4, 6, "#9e3b38");
-  for (const x of [-10, 10]) s.box(x, 5, 6, x, 13, 6, "#b54540");
-  s.box(-6, 5, 6, 6, 14, 6, "#f4eee0");
-  s.box(-1, 6, 6, 1, 13, 6, "#c93132");
-  s.box(-4, 9, 6, 4, 10, 6, "#c93132");
-  for (const x of [-12, 12]) s.box(x, 5, -2, x, 12, 2, "#9a3838");
-  // Dark rubberized carry handle and twin metallic latches.
-  for (const x of [-5, 4]) s.box(x, 16, -1, x + 1, 19, 0, "#3b363a");
-  s.box(-5, 20, -1, 5, 20, 0, "#433d41");
-  s.box(-4, 20, 1, 4, 21, 1, "#6b5450");
-  s.box(-11, 15, 1, 11, 16, 2, "#6c4846");
-  for (let x = -10; x <= 10; x += 2) s.dot(x, 16, 2, "#d8b48e");
-  for (const x of [-9, 9]) {
-    s.box(x - 1, 12, -5, x + 1, 14, -5, "#d8c09a");
-    s.dot(x, 13, -5, "#544445");
-  }
-  s.rod([8, 14, 4], [9, 12, 6], 0, "#c8c0b4");
+  s.box(-6, 19, -2, -3, 23, 1, "#e58a33");
+  s.box(-6, 20, 1, -3, 22, 1, "#f4eee0");
+  s.box(-6, 24, -2, -3, 25, 1, "#f2f1eb");
+  s.box(0, 19, -2, 3, 23, 1, "#efe8d8");
+  s.box(1, 20, 1, 2, 22, 1, "#c93838");
+  s.box(5, 19, -1, 7, 24, 0, "#5ca36b");
+  s.dot(6, 24, 0, "#dce4df");
+  s.box(-11, 3, 3, -9, 25, 7, "#e6e9e4");
+  s.box(-10, 4, 4, -10, 24, 6, "#c2cac9");
+  s.box(-11, 11, 6, -11, 17, 6, "#cc2e30");
+  s.box(-11, 13, 5, -11, 15, 7, "#cc2e30");
+  s.box(-9, 12, 7, -9, 15, 7, "#59626a");
   return s;
 }
 
