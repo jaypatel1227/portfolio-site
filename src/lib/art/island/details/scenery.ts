@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { random, trailX, type Obstacle } from "../math";
-import { rock } from "../models/rock";
 import { fill, model } from "../voxel/grid";
 import type { BatchLayers, Spot } from "../voxel/batch";
 import { createReveal } from "../voxel/reveal";
@@ -44,9 +43,15 @@ export function* buildScenery(seed: number, batch: BatchLayers, obstacles: Obsta
   });
   const pad = model(19, 1, 19);
   fill(pad, (x, _y, z) => Math.hypot(x, z) < 9 && !(x > 0 && z > 0 && Math.abs(x - z) < 2) ? x === -z && x < 0 ? 8 : 10 : 0);
+  const shoreStone = model(9, 5, 7);
+  fill(shoreStone, (x, y, z) => {
+    if ((x / 4.2) ** 2 + ((y - 0.5) / 3.8) ** 2 + (z / 3.1) ** 2 >= 1) return 0;
+    if (y === 0) return 12;
+    return y >= 3 && x + z > 0 ? 14 : (x + z) % 5 === 0 ? 10 : 13;
+  });
   const shore: Spot[] = Array.from({ length: 42 }, (_, i) => {
     const a = i / 42 * Math.PI * 2;
-    return { x: -8 + Math.cos(a) * 4.4, z: 1 + Math.sin(a) * 3.25, y: 0.03, scale: 0.014 + rng() * 0.015 };
+    return { x: -8 + Math.cos(a) * 4.4, z: 1 + Math.sin(a) * 3.25, y: 0.03, scale: 0.02 + rng() * 0.018, angle: a + rng() * 1.2 };
   });
   const bug = model(5, 3, 7);
   fill(bug, (x, y, z) => (x / 2) ** 2 + (z / 3) ** 2 < 1 && y < 2 ? z >= 2 || x === 0 || z === -1 && y > 0 ? 2 : 19 : 0);
@@ -64,7 +69,7 @@ export function* buildScenery(seed: number, batch: BatchLayers, obstacles: Obsta
     yield* add(footprint, prints),
     yield* add(reed, [{ x: -11.7, z: 2.7, scale: 0.038 }, { x: -4.8, z: -0.7, scale: 0.035 }, { x: -7, z: -2.2, scale: 0.043 }]),
     yield* add(pad, [{ x: -7.8, z: -0.5, y: 0.14, scale: 0.055 }, { x: -7.1, z: 2.2, y: 0.14, scale: 0.04 }]),
-    yield* add(rock(seed + 1), shore),
+    yield* add(shoreStone, shore),
     bugs,
   ];
   const matrix = new THREE.Matrix4(), rotation = new THREE.Quaternion(), scale = new THREE.Vector3(0.012, 0.012, 0.012), position = new THREE.Vector3();

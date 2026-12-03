@@ -78,12 +78,23 @@ export function* detailLayers(base: VoxelModel, seed: number, kind: DetailKind) 
                 else if (strata > 0.72 && py > rockCutoff && noise < 38) index = 14;
                 if (py < rockCutoff * 0.85 && noise < 14) index = noise < 6 ? 9 : 10;
               } else if (kind === "pine") {
-                if ((x + 2 * z + Math.floor(py)) % 11 === 0 && noise < 70) index = 8;
+                if ((x + 2 * z + Math.floor(py)) % 11 === 0 && noise < 72) index = 8;
+                else if (noise < 10 && py < bh * 0.72) index = 5;
               } else if (kind === "ground") {
-                if (index === 11 || index === 12) { if (noise < 4) index = 13; }
-                else if (noise < 6) index = 10;
+                // Subtle, cohesive woodland meadow mottling and weathered dirt-trail grit.
+                const patch = Math.sin(px * 0.34 + pz * 0.25) + Math.cos(pz * 0.4 - px * 0.29);
+                if (index === 11 || index === 12) {
+                  if (noise < 7) index = 13;
+                  else if (patch > 0.85 && noise < 22) index = index === 11 ? 12 : 11;
+                } else {
+                  if (patch > 0.85 && noise < 20) index = 10;
+                  else if (patch < -0.85 && noise < 18) index = 9;
+                  else if (noise < 6) index = 10;
+                }
               } else if (kind === "pond") {
-                if (Math.sin(pz * 1.8 + Math.cos(px * 0.45) * 0.8) > 0.94 && Math.cos(px * 0.7 + pz) > 0.4) index = 23;
+                const wave = Math.sin(pz * 1.8 + Math.cos(px * 0.45) * 0.8);
+                if (wave > 0.92 && Math.cos(px * 0.7 + pz) > 0.35) index = 23;
+                else if (wave < -0.92 && noise < 35) index = 6;
               }
               cells[yzOff + x] = index;
             }

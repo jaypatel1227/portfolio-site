@@ -22,3 +22,40 @@ export function grass(): VoxelModel {
   });
   return m;
 }
+
+export function mushroomCluster(): VoxelModel {
+  const m = model(17, 15, 17);
+  fill(m, (x, y, z) => {
+    // Main curved cream toadstool stalk with flared mossy-earth base and delicate gill ring.
+    const bend = y < 4 ? -1 : y > 7 ? 0.5 : 0;
+    const stemR = Math.hypot(x - bend, z);
+    if (y < 9 && stemR < (y === 0 ? 2.6 : y === 5 ? 2.2 : 1.75)) {
+      if (y === 0 && stemR > 1.7) return 10;
+      return y === 5 ? 11 : x < bend ? 11 : 21;
+    }
+    // Main rounded crimson-coral toadstool dome with fluted underside gills and crisp cream spots.
+    if (y >= 7) {
+      const cap = (x / 6.3) ** 2 + (z / 6.2) ** 2 + ((y - 7.2) / 5.8) ** 2;
+      if (cap < 1) {
+        if (y === 7) return (Math.abs(x) + Math.abs(z)) % 2 === 0 ? 11 : 21;
+        const spot =
+          (x + 2.5) ** 2 + (z - 1.5) ** 2 <= 1.8 ||
+          (x - 2.6) ** 2 + (z + 2.0) ** 2 <= 2.0 ||
+          (x + 0.5) ** 2 + (z + 3.2) ** 2 <= 1.4 ||
+          (x - 2.2) ** 2 + (z - 2.6) ** 2 <= 1.3;
+        if (spot && y >= 9) return 18;
+        return y <= 8 ? 19 : cap > 0.78 && x + z < 0 ? 19 : 20;
+      }
+    }
+    // Companion baby mushroom sprouting cleanly beside the main stalk.
+    const bx = x - 4.5, bz = z - 3.0;
+    if (y < 5 && Math.hypot(bx, bz) < (y === 0 ? 1.5 : 1.05)) return y === 0 ? 11 : 21;
+    if (y >= 4 && (bx / 3.0) ** 2 + (bz / 2.9) ** 2 + ((y - 4.2) / 2.7) ** 2 < 1) {
+      if (y === 4) return 11;
+      if (Math.hypot(bx - 0.8, bz + 0.6) < 0.95 && y >= 6) return 18;
+      return y === 5 ? 19 : 20;
+    }
+    return 0;
+  });
+  return m;
+}

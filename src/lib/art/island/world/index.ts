@@ -20,9 +20,9 @@ import { island } from "../models/ground";
 import { pine } from "../models/pine";
 import { greatTree } from "../models/oak";
 import { cabin } from "../models/cabin";
-import { rock } from "../models/rock";
+import { boulderVariant } from "../models/rock";
 import { lantern, sign } from "../models/props";
-import { mushroom, grass } from "../models/flora";
+import { grass, mushroomCluster } from "../models/flora";
 import { characterParts, CHARACTER_SCALE, type CharacterPart } from "../models/character";
 import { createClouds } from "../life/clouds";
 import { createAvatar } from "../life/avatar";
@@ -74,8 +74,10 @@ export function createWorld(seed: number) {
   const pond = batch(water, [{ x: -8, z: 1, scale: 0.25, y: -0.32 }]);
   const stones = stoneSpots(rng).filter((p) => !nearTrack(p, p.scale * 5 + 0.4) && !exhibitFootprints.some((e) => Math.hypot(p.x - e.x, p.z - e.z) < e.r + p.scale * 5));
   stones.forEach((o) => obstacles.push({ x: o.x, z: o.z, r: o.scale * 5 }));
-  const rockVoxels = rock(seed);
-  const rocks = batch(rockVoxels, stones);
+  for (let variant = 0; variant < 4; variant++) {
+    const group = stones.filter((_, i) => i % 4 === variant).map((s) => ({ ...s, scale: s.scale * 0.72 }));
+    if (group.length > 0) batch(boulderVariant(seed + variant * 37, variant), group);
+  }
   const lamps = [{ x: 4.4, z: 11, scale: 0.09 }, { x: -0.7, z: 3.7, scale: 0.09 }, { x: 4.2, z: -1.5, scale: 0.09 }, { x: 8, z: 1.8, scale: 0.09 }];
   const lanterns = batch(lantern(), lamps);
 
@@ -83,11 +85,13 @@ export function createWorld(seed: number) {
   const pools = lamps.map((o) => pool(o.x, o.z, 5.5, "#ffcc7e", 0.42));
   pool(2, -5, 10, "#102332", 0.48);
   pool(10, -1, 6, "#122431", 0.48);
-  const clearings = [...obstacles, ...exhibitFootprints, ...trackFootprints];
   const plants = floraSpots(rng, obstacles);
   const clear = (p: { x: number; z: number }) => !nearTrack(p, 0.35) && !exhibitFootprints.some((e) => Math.hypot(p.x - e.x, p.z - e.z) < e.r + 0.35);
-  const flora = plants.flora.filter(clear), tufts = plants.tufts.filter(clear);
-  const grassMesh = batch(grass(), tufts), mushrooms = batch(mushroom(), flora);
+  const flora = plants.flora.filter(clear).map((m, i) => ({ ...m, scale: m.scale * 0.7, angle: (i * 2.39996) % (Math.PI * 2) }));
+  // Keep grass tufts clear of every mushroom cluster so grass blades never clip through mushroom caps.
+  const tufts = plants.tufts.filter((p) => clear(p) && !flora.some((m) => Math.hypot(p.x - m.x, p.z - m.z) < 0.82));
+  const clearings = [...obstacles, ...exhibitFootprints, ...trackFootprints, ...flora.map((m) => ({ x: m.x, z: m.z, r: 0.5 }))];
+  const grassMesh = batch(grass(), tufts), mushrooms = batch(mushroomCluster(), flora);
   const grassView = createReveal([grassMesh], 13);
   const projection = new THREE.Matrix4(), frustum = new THREE.Frustum();
   const life = createLife(seed, batch, sky, obstacles, { pines, oak, grass: grassMesh, mushrooms, flora, lamps: lanterns, pools }, frustum);
@@ -96,7 +100,6 @@ export function createWorld(seed: number) {
     { kind: "oak", mesh: oak, base: oakVoxels },
     { kind: "cabin", mesh: cabinMesh, base: cabinVoxels },
     { kind: "pine", mesh: pines, base: pineVoxels },
-    { kind: "rock", mesh: rocks, base: rockVoxels },
     { kind: "pond", mesh: pond, base: water },
   ]);
   const walker = new THREE.Group(), parts = {} as Record<CharacterPart, THREE.Group>;
