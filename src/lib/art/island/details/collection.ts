@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Obstacle, Point } from "../math";
-import { bonfire, fieldKit, obol, placeSetting, plasmaBlade, stool, teleporter } from "../models/relics";
-import { cardFan, jokerCard } from "../models/cards";
+import { bonfire, fieldKit, obol, parasol, placeSetting, plasmaBlade, stool, teleporter, teleporterWisps } from "../models/relics";
+import { cardFan } from "../models/cards";
 import { orrery } from "../models/orrery";
 import type { Sculpture } from "../models/sculpt";
 import { solidLayers } from "../voxel/solid";
@@ -17,12 +17,13 @@ const exhibits: Exhibit[] = [
   { make: orrery, r: 1.86, x: -4.6, z: 13.6, scale: 0.038, motion: "orbit" },
   { make: bonfire, r: 0.56, x: 8.1, z: -6, scale: 0.043, motion: "flicker" },
   { make: plasmaBlade, r: 0.72, x: 7.2, z: 6.6, scale: 0.034, angle: 0.35, motion: "hover" },
-  { make: teleporter, r: 1.12, x: -11.3, z: -4.5, scale: 0.041, motion: "pulse" },
-  { make: cardFan, accent: jokerCard, r: 0.62, x: -5.2, z: 7.6, scale: 0.017, angle: 0.4 },
-  { make: obol, r: 0.22, x: -10.1, z: 3.1, scale: 0.03, y: 0.066 },
+  { make: teleporter, accent: teleporterWisps, r: 1.12, x: -11.3, z: -4.5, scale: 0.041, motion: "pulse" },
+  { make: cardFan, r: 0.55, x: -5.2, z: 7.6, scale: 0.015, angle: 0.32 },
+  { make: obol, r: 0.22, x: -9.8, z: 1.6, scale: 0.028, y: 0.14 },
   { make: fieldKit, r: 0.28, x: 9.76, z: 0.46, y: 0.88, scale: 0.022, angle: -0.18 },
   { make: placeSetting, r: 1.2, x: 9.45, z: 1.62, scale: 0.043, angle: -0.1 },
   { make: stool, r: 0.34, x: 9.2, z: 2.65, scale: 0.042, angle: -0.22 },
+  { make: parasol, r: 0.46, x: -2.5, z: 9.2, scale: 0.028, angle: 0.4 },
 ];
 
 export const exhibitFootprints: readonly Obstacle[] = exhibits;
@@ -84,10 +85,8 @@ export function createCollection(scene: THREE.Scene) {
           e.mesh.scale.set(baseScale * breath, baseScale * (2 - breath), baseScale * breath);
         }
         if (e.moving) {
-          const sway = Math.sin(time * 1.8);
-          e.moving.position.y = 1.6 + Math.sin(time * 2.4) * 1.1;
-          e.moving.rotation.z = -0.045 * sway;
-          e.moving.rotation.y = 0.07 * Math.cos(time * 1.3);
+          e.moving.position.y = Math.sin(time * 1.9) * 1.4;
+          e.moving.rotation.y = time * 0.42;
         }
       }
     },

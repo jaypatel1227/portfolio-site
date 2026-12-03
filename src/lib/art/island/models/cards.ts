@@ -82,27 +82,23 @@ const banana = [
   "...kkkkk.................",
 ];
 
-function card(s: Sculpture, cx: number, baseZ: number, roll: number, kind: "face" | "blueprint" | "banana") {
-  const ca = Math.cos(roll), sa = Math.sin(roll), half = kind === "face" ? 19 : 16;
-  const height = kind === "face" ? 54 : 46;
-  for (let y = 1; y < 60; y++) for (let x = -38; x <= 38; x++) {
-    const u = Math.round((x - cx) * ca + (y - 3) * sa), v = Math.round(-(x - cx) * sa + (y - 3) * ca);
+function flatCard(s: Sculpture, cx: number, cz: number, baseY: number, yaw: number, kind: "face" | "blueprint" | "banana") {
+  const ca = Math.cos(yaw), sa = Math.sin(yaw);
+  const half = kind === "face" ? 19 : 16, height = kind === "face" ? 54 : 46;
+  const halfH = Math.floor(height / 2);
+  for (let z = -42; z <= 42; z++) for (let x = -46; x <= 46; x++) {
+    const u = Math.round((x - cx) * ca + (z - cz) * sa);
+    const v = Math.round(-(x - cx) * sa + (z - cz) * ca) + halfH;
     const edge = Math.min(half - Math.abs(u), v, height - v);
     if (edge < 0 || Math.abs(u) > half - 2 && (v < 2 || v > height - 2)) continue;
-    const z = baseZ - Math.round((y - 3) * 0.36);
-    const grain = Math.abs(u + v) % 5 === 0 || Math.abs(u - v) % 5 === 0;
-    const medallion = Math.abs(u) + Math.abs(v - height / 2) * 0.78;
-    const back = edge < 2 ? cream : edge === 3 || Math.abs(medallion - 10) < 1.1 ? "#e6b48a" :
-      medallion < 7 ? "#b34344" : grain ? "#c65d5c" : "#7c2f3f";
-    s.box(x, y, z - 2, x, y, z, edge === 0 ? "#9c8776" : ivory);
-    s.dot(x, y, z - 2, back);
+    s.dot(x, baseY, z, edge === 0 ? "#8a7668" : ivory);
     let ink = cream, rise = 1;
     if (kind === "blueprint") {
       const grid = (u + 32) % 6 === 0 || (v + 32) % 6 === 0;
       ink = edge < 2 ? "#e8f3ff" : grid ? "#2d7ad6" : "#1c5eb8";
       if (Math.abs(u) <= 12) {
         const g = blueprint[32 - v]?.[u + 12];
-        if (g === "w") { ink = "#f5fbff"; rise = 3; }
+        if (g === "w") { ink = "#f5fbff"; rise = 2; }
         else if (g === "b") { ink = "#133f82"; rise = 2; }
       }
       if (legend(u + 14, 43 - v) || legend(14 - u, v - 3)) { ink = "#cbe6ff"; rise = 2; }
@@ -111,8 +107,8 @@ function card(s: Sculpture, cx: number, baseZ: number, roll: number, kind: "face
       ink = edge < 2 ? ivory : "#fff6dc";
       if (Math.abs(u) <= 12) {
         const g = banana[32 - v]?.[u + 12];
-        if (g === "y") { ink = "#f5cf42"; rise = 3; }
-        else if (g === "g") { ink = "#6d8c3e"; rise = 3; }
+        if (g === "y") { ink = "#f5cf42"; rise = 2; }
+        else if (g === "g") { ink = "#6d8c3e"; rise = 2; }
         else if (g === "k") { ink = "#4b382a"; rise = 2; }
       }
       if (legend(u + 14, 43 - v) || legend(14 - u, v - 3)) { ink = "#b57a2a"; rise = 2; }
@@ -121,30 +117,24 @@ function card(s: Sculpture, cx: number, baseZ: number, roll: number, kind: "face
       ink = edge < 1 ? ivory : "#fffaf0";
       if (Math.abs(u) <= 15) {
         const glyph = jester[44 - v]?.[u + 15], pixel = inks[glyph];
-        if (pixel) {
-          [ink, rise] = pixel;
-          if (v >= 23 && v <= 33 && (glyph === "y" || glyph === "r" || glyph === "p" || glyph === "k")) rise = 5;
-        }
+        if (pixel) [ink, rise] = [pixel[0], Math.min(2, pixel[1])];
       }
       if (legend(u + 17, 51 - v) || legend(17 - u, v - 3)) { ink = teal; rise = 2; }
     }
-    s.box(x, y, z + 1, x, y, z + rise, ink);
+    s.box(x, baseY + 1, z, x, baseY + rise, z, ink);
   }
 }
 
-export function jokerCard() {
-  const s = sculpture(45, 62, 29);
-  card(s, 0, 7, 0.02, "face");
-  return s;
-}
-
 export function* cardFan() {
-  const s = sculpture(79, 54, 41);
-  card(s, -19, -3, 0.28, "blueprint");
+  const s = sculpture(97, 10, 89);
+  // Three small Balatro jokers dealt flat on the ground in a neat overlapping fan.
+  flatCard(s, -24, 5, 0, -0.34, "blueprint");
   yield;
-  card(s, 19, -2, -0.26, "banana");
+  flatCard(s, 24, 4, 1, 0.32, "banana");
   yield;
-  for (const [cx, cz, count, ink] of [[-12, 10, 2, shade], [12, 10, 2, blue]] as const) {
+  flatCard(s, 0, -2, 3, 0.04, "face");
+  yield;
+  for (const [cx, cz, count, ink] of [[-28, -24, 2, shade], [28, -24, 2, blue]] as const) {
     for (let i = 0; i < count; i++) for (let z = -4; z <= 4; z++) for (let x = -4; x <= 4; x++) {
       const r = Math.hypot(x, z);
       if (r > 4.2) continue;

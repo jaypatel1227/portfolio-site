@@ -3,10 +3,11 @@ import type { BatchLayers } from "../voxel/batch";
 import * as THREE from "three";
 import { type Point } from "../math";
 import { PALETTE } from "../models/palette";
+import { rock } from "../models/rock";
 import { fill, model, type VoxelModel } from "../voxel/grid";
 import { createReveal } from "../voxel/reveal";
 
-const COLORS = [...PALETTE, "#c94c54", "#79a66a"];
+const COLORS = [...PALETTE, "#c94c54", "#f1ead8", "#273d50", "#79a66a"];
 export function* buildSmallProps(seed: number, batch: BatchLayers, sky: THREE.Group) {
   const places = smallPlaces(seed), meshes: THREE.InstancedMesh[] = [];
   const make = (width: number, height: number, depth: number, sample: (x: number, y: number, z: number) => number) => {
@@ -43,14 +44,37 @@ export function* buildSmallProps(seed: number, batch: BatchLayers, sky: THREE.Gr
     if ((x / 9) ** 2 + ((y - 4) / 5) ** 2 + (z / 5) ** 2 < 1) return (x + Math.floor(z/2)) % 5 === 0 ? 3 : 16;
     return 0;
   }), places.cat, 0.033, 0.05);
-  yield* add(make(23, 1, 23, (x, _y, z) => Math.hypot(x, z) < 11 && !(x > 0 && z > 0 && Math.abs(x - z) < 3) ? 25 : 0), places.frog, 0.07, 0.15);
-  const frog = yield* add(make(13, 8, 13, (x, y, z) => {
-    if (Math.abs(x) >= 3 && Math.abs(x) <= 5 && y <= 2 && z >= -5 && z < 2) return z < -3 ? 8 : 10;
-    if (y <= 1 && Math.abs(x) >= 2 && Math.abs(x) <= 5 && z >= 2 && z <= 4) return 8;
-    if ((x / 5) ** 2 + ((y - 3) / 3) ** 2 + (z / 4) ** 2 < 1) return y < 3 && z > 0 ? 11 : 25;
-    if (Math.abs(x) > 1 && Math.abs(x) < 4 && z > 1 && z < 4 && y > 4) return y > 6 ? 2 : 18;
+  // Plump familiar toad (Hades 2 Frinos) perched right beside the pond bank.
+  const frog = yield* add(make(17, 13, 17, (x, y, z) => {
+    // Tucked webbed hind legs and front toes.
+    if (y <= 2 && Math.abs(x) >= 5 && Math.abs(x) <= 7 && z >= -5 && z <= 2) return z < -2 ? 9 : 10;
+    if (y <= 1 && Math.abs(x) >= 2 && Math.abs(x) <= 5 && z >= 4 && z <= 6) return 10;
+    // Wide round toad torso with pale cream-mint belly and rosy cheek spots.
+    if ((x / 6.5) ** 2 + ((y - 4.2) / 4.2) ** 2 + (z / 6.2) ** 2 < 1) {
+      if (y < 3 && z > -2) return 21;
+      if (y >= 3 && y <= 5 && z >= 3 && Math.abs(x) >= 3 && Math.abs(x) <= 5) return 20;
+      if (y >= 6 && (Math.abs(x) + Math.abs(z + 1)) % 4 === 0) return 9;
+      return y < 4 ? 10 : 27;
+    }
+    // Raised golden-amber eye ridges on top of the brow.
+    if (Math.abs(x) >= 2 && Math.abs(x) <= 4 && z >= 2 && z <= 5 && y >= 7 && y <= 10) {
+      if (z >= 4 && Math.abs(x) === 3 && y === 9) return 2;
+      return y >= 8 && z >= 3 ? 17 : 27;
+    }
     return 0;
-  }), places.frog, 0.04, 0.21);
+  }), places.frog, 0.044, 0.04, 0.45);
+  yield* add(rock(seed + 9), { x: places.hiker.x + 0.23, z: places.hiker.z + 0.5 }, 0.065);
+  yield* add(make(15, 38, 11, (x, y, z) => {
+    if (y < 11) return Math.abs(x) > 1 && Math.abs(x) < 5 && Math.abs(z) < 3 ? y < 2 ? 2 : 22 : 0;
+    if (y < 22 && Math.abs(x) < 6 && Math.abs(z) < 3) return Math.floor(y / 2) % 2 ? 24 : 25;
+    if (y >= 22 && y < 29 && Math.abs(x) < 5 && Math.abs(z) < 4) {
+      if (z > 2 && y > 23 && y < 27) return Math.abs(x) > 1 && Math.abs(x) < 4 ? y === 25 && Math.abs(x) === 2 ? 21 : 26 : 21;
+      return z < -1 && y > 23 ? 3 : 21;
+    }
+    if (y >= 29 && y < 34 && Math.abs(x) < 5 && Math.abs(z) < 4) return y < 31 ? 25 : 24;
+    if (y >= 34 && x * x + z * z + (y - 35) ** 2 < 6) return 25;
+    return 0;
+  }), places.hiker, 0.04, 0, -0.15);
   const starPoints = [[0, 0], [1, 1.2], [2.6, 1.4], [3.5, 0.3], [2, -0.8], [1, 1.2], [0.7, -1.3]];
   const starGeometry = new THREE.BufferGeometry();
   starGeometry.setAttribute("position", new THREE.Float32BufferAttribute(starPoints.flatMap(([x, y]) => [x, y, 0]), 3));

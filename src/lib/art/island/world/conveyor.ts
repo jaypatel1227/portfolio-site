@@ -12,42 +12,53 @@ export function addConveyor(scene: THREE.Scene) {
     shade.set(ink);
     for (const p of [a, b, c, a, c, d]) { positions.push(...p); colors.push(shade.r, shade.g, shade.b); }
   }
-  const segments = 64;
+  const segments = 72;
   for (let i = 0; i < segments; i++) {
     const a = TRACK.length * i / segments, b = TRACK.length * (i + 1) / segments;
     for (const edge of [-w, w]) {
-      const inset = edge * 0.78, lip = h + 0.023;
-      quad(vertex(a, edge, 0.01), vertex(b, edge, 0.01), vertex(b, edge, lip), vertex(a, edge, lip), i % 4 ? "#36393d" : "#706244");
+      const inset = edge * 0.76, lip = h + 0.028;
+      // Heavy riveted steel side skirts and Factorio turbo-green bumper accents.
+      quad(vertex(a, edge, 0.01), vertex(b, edge, 0.01), vertex(b, edge, lip), vertex(a, edge, lip), i % 3 ? "#2b3036" : "#444c54");
       quad(vertex(a, edge, lip), vertex(b, edge, lip), vertex(b, inset, lip), vertex(a, inset, lip),
-        i % 4 === 0 ? "#d9b44a" : i % 4 === 3 ? "#454a4d" : "#6c7576");
-      quad(vertex(a, inset, lip), vertex(b, inset, lip), vertex(b, inset, h), vertex(a, inset, h), "#35383e");
+        i % 4 === 0 ? "#57c234" : i % 4 === 2 ? "#353c43" : "#677078");
+      quad(vertex(a, inset, lip), vertex(b, inset, lip), vertex(b, inset, h), vertex(a, inset, h), "#23282e");
     }
-    quad(vertex(a, -w * 0.78, h), vertex(b, -w * 0.78, h), vertex(b, w * 0.78, h), vertex(a, w * 0.78, h),
-      i % 2 ? "#3e4244" : "#525450");
+    // Slatted metallic roller bed underneath the moving tread plates.
+    quad(vertex(a, -w * 0.76, h), vertex(b, -w * 0.76, h), vertex(b, w * 0.76, h), vertex(a, w * 0.76, h),
+      i % 2 ? "#33383e" : "#464c52");
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
 
-  // Shared articulated tread: ribbed iron links with golden directional chevrons.
+  // Articulated Factorio Turbo Transport Belt plates with crisp bright-green directional chevrons.
   const marker = new THREE.BufferGeometry(), outline: number[] = [], tones: number[] = [];
+  function plate(z0: number, z1: number, span: number, y: number, ink: string) {
+    shade.set(ink);
+    for (const [x, z] of [[-span, z0], [span, z0], [span, z1], [-span, z0], [span, z1], [-span, z1]]) {
+      outline.push(x, y, z); tones.push(shade.r, shade.g, shade.b);
+    }
+  }
   function ribbon(start: number, end: number, span: number, y: number, ink: string) {
     shade.set(ink);
     for (const side of [-1, 1]) {
-      const outer = side * span, sweep = span * 0.52;
+      const outer = side * span, sweep = span * 0.56;
       for (const [x, z] of [[0,start],[outer,start-sweep],[outer,end-sweep],[0,start],[outer,end-sweep],[0,end]]) {
         outline.push(x, y, z); tones.push(shade.r, shade.g, shade.b);
       }
     }
   }
-  ribbon(-0.035, 0.13, w * 0.71, 0, "#4e4d4c");
-  ribbon(0.078, 0.12, w * 0.67, 0.004, "#7a766d");
-  ribbon(-0.005, 0.092, w * 0.36, 0.008, "#e6d8a8");
+  // Ribbed dark steel conveyor slat + specular metal edge + double turbo-green chevron.
+  plate(-0.06, 0.11, w * 0.72, 0.001, "#3b4148");
+  plate(0.085, 0.112, w * 0.70, 0.004, "#677078");
+  ribbon(-0.02, 0.045, w * 0.56, 0.007, "#2c7a1f");
+  ribbon(0.0, 0.052, w * 0.46, 0.010, "#66d93b");
+  ribbon(0.032, 0.072, w * 0.28, 0.012, "#b5ff7a");
   marker.setAttribute("position", new THREE.Float32BufferAttribute(outline, 3));
   marker.setAttribute("color", new THREE.Float32BufferAttribute(tones, 3));
-  const marks = new THREE.InstancedMesh(marker, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 36);
-  for (let i = 0; i < marks.count; i++) marks.setColorAt(i, shade.set(i % 4 ? "#9a968e" : "#f0c23c"));
+  const marks = new THREE.InstancedMesh(marker, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 40);
+  for (let i = 0; i < marks.count; i++) marks.setColorAt(i, shade.set(i % 2 ? "#e8f2e4" : "#ffffff"));
   marks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(marks);
   const pose = new THREE.Object3D();
   function paint(s: number) {
