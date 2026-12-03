@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Obstacle, Point } from "../math";
-import { bonfire, fieldKit, obol, parasol, placeSetting, plasmaBlade, stool, teleporter, teleporterWisps } from "../models/relics";
+import { bonfire, fieldKit, frinos, obol, parasol, placeSetting, plasmaBlade, stool, teleporter, teleporterWisps } from "../models/relics";
 import { cardFan } from "../models/cards";
 import { orrery } from "../models/orrery";
 import type { Sculpture } from "../models/sculpt";
@@ -9,7 +9,7 @@ import { approachReveal } from "../voxel/reveal-math";
 import { advance } from "./work";
 
 type Sculpt = () => Sculpture | Generator<void, Sculpture>;
-type Motion = "orbit" | "flicker" | "hover" | "pulse";
+type Motion = "orbit" | "flicker" | "hover" | "pulse" | "hop";
 interface Exhibit extends Obstacle {
   make: Sculpt; accent?: Sculpt; scale: number; angle?: number; y?: number; motion?: Motion;
 }
@@ -20,6 +20,7 @@ const exhibits: Exhibit[] = [
   { make: teleporter, accent: teleporterWisps, r: 1.12, x: -11.3, z: -4.5, scale: 0.041, motion: "pulse" },
   { make: cardFan, r: 0.55, x: -5.2, z: 7.6, scale: 0.015, angle: 0.32 },
   { make: obol, r: 0.22, x: -9.8, z: 1.6, scale: 0.028, y: 0.14 },
+  { make: frinos, r: 0.34, x: -8.2, z: 3.1, scale: 0.026, angle: 0.45, motion: "hop" },
   { make: fieldKit, r: 0.28, x: 9.76, z: 0.46, y: 0.88, scale: 0.022, angle: -0.18 },
   { make: placeSetting, r: 1.2, x: 9.45, z: 1.62, scale: 0.043, angle: -0.1 },
   { make: stool, r: 0.34, x: 9.2, z: 2.65, scale: 0.042, angle: -0.22 },
@@ -83,6 +84,10 @@ export function createCollection(scene: THREE.Scene) {
         } else if (e.motion === "pulse") {
           const breath = 1 + Math.sin(time * 2.6) * 0.008;
           e.mesh.scale.set(baseScale * breath, baseScale * (2 - breath), baseScale * breath);
+        } else if (e.motion === "hop") {
+          const close = Math.hypot(p.x - e.x, p.z - e.z) < 3.2;
+          const hop = close ? Math.max(0, Math.sin(time * 3.8)) * 0.22 : 0;
+          e.mesh.position.y = baseY + hop;
         }
         if (e.moving) {
           e.moving.position.y = Math.sin(time * 1.9) * 1.4;

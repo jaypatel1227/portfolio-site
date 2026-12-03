@@ -71,10 +71,12 @@ export function* detailLayers(base: VoxelModel, seed: number, kind: DetailKind) 
                 if (chimney) index = y % 6 === 0 || (x + z + Math.floor(y / 6) * 4) % 12 === 0 ? 13 : 4;
                 if (index === 17 && noise < 22) index = 18;
               } else if (kind === "rock") {
-                if (py > rockCutoff) {
-                  const lichen = Math.sin(px * 0.53 + pz * 0.3) + Math.cos(pz * 0.88 - py * 0.35);
-                  if (lichen > 1.15 + noise * 0.002) index = lichen > 1.65 ? 8 : 10;
-                }
+                // Replace the coarse white seam band with natural faceted granite and subtle edge moss.
+                if (index === 15) index = noise < 45 ? 14 : 13;
+                const strata = Math.sin(px * 0.45 + py * 0.85 + pz * 0.35);
+                if (strata < -0.78 && noise < 60) index = 12;
+                else if (strata > 0.72 && py > rockCutoff && noise < 38) index = 14;
+                if (py < rockCutoff * 0.85 && noise < 14) index = noise < 6 ? 9 : 10;
               } else if (kind === "pine") {
                 if ((x + 2 * z + Math.floor(py)) % 11 === 0 && noise < 70) index = 8;
               } else if (kind === "ground") {

@@ -172,21 +172,55 @@ export function teleporter() {
       s.dot(dx, 13 + dy, -2 + dz, Math.abs(dx) + Math.abs(dz) + Math.abs(dy) <= 1 ? "#fff0ad" : "#ff6638");
     }
   }
-  // Faithful Risk of Rain 2 electric Ukulele resting across the front stone rim:
-  // warm koa figure-8 body, dark rosette soundhole, fretted neck, headstock, 4 strings & cyan lightning!
-  s.orb([-10, 7, 15], [5, 1, 4], "#8c4a2b"); s.orb([-4, 7, 13], [4, 1, 3], "#a35b34");
-  s.orb([-10, 8, 15], [5, 0, 4], "#c47644"); s.orb([-4, 8, 13], [4, 0, 3], "#cf824c");
-  s.orb([-5, 9, 13], [2, 0, 2], "#f2ddb8");
-  s.orb([-5, 9, 13], [1, 0, 1], "#241b20");
-  s.box(-12, 9, 14, -10, 9, 16, "#452922");
-  s.rod([0, 8, 12], [13, 8, 7], 1, "#5c362c");
-  s.box(12, 8, 5, 16, 9, 8, "#8c4b2e");
-  s.rod([-11, 9, 15], [13, 9, 7], 0, "#f2e4c4");
-  for (const x of [13, 15]) for (const z of [5, 8]) s.dot(x, 9, z, "#e0e4e0");
-  // Crackling cyan-blue RoR2 electric ukulele arcs ("..and his music was electric.")
-  s.rod([-13, 10, 16], [-8, 12, 13], 0, "#6be8ff");
-  s.rod([-8, 12, 13], [-3, 10, 14], 0, "#d6fbff");
-  s.rod([-3, 10, 14], [4, 11, 10], 0, "#55d6ff");
+  // Faithful Risk of Rain 2 Ukulele propped at a clean angle on the front rim:
+  // unmistakable warm koa figure-8 body, cream rosette soundhole, bridge, fretted neck,
+  // 4 pale strings, slotted headstock with 4 metallic pegs, and delicate electric sparks.
+  const ux = -4, uy = 8, uz = 16;
+  // Tilted ukulele coordinate helper: u = across neck/body, v = along body->headstock, w = thickness.
+  const ukePt = (u: number, v: number, w: number): [number, number, number] => [
+    Math.round(ux + v * 0.86 - u * 0.25),
+    Math.round(uy + v * 0.36 + w * 0.92 + u * 0.12),
+    Math.round(uz - v * 0.34 - u * 0.94 + w * 0.28),
+  ];
+  // Classic figure-8 body: wider lower bout (v=-5) + pinched waist (v=0) + upper bout (v=4).
+  for (let v = -10; v <= 8; v++) for (let u = -7; u <= 7; u++) {
+    const lower = ((u / 6.2) ** 2 + ((v + 4.5) / 5.5) ** 2) <= 1;
+    const upper = ((u / 4.8) ** 2 + ((v - 3.5) / 4.4) ** 2) <= 1;
+    if (!lower && !upper) continue;
+    const lowerEdge = ((u / 5.1) ** 2 + ((v + 4.5) / 4.5) ** 2) > 1;
+    const upperEdge = ((u / 3.8) ** 2 + ((v - 3.5) / 3.4) ** 2) > 1;
+    const rim = (!lower || lowerEdge) && (!upper || upperEdge);
+    for (let w = 0; w <= 2; w++) {
+      const ink = w < 2 || rim ? "#6e3820" : v < -1 ? "#c97a3e" : "#d98b4a";
+      s.dot(...ukePt(u, v, w), ink);
+    }
+    // Crisp dark soundhole + bright cream rosette ring centered at (u=0, v=1).
+    const hole = Math.hypot(u, v - 1);
+    if (hole < 1.8) s.dot(...ukePt(u, v, 2), "#1e161b");
+    else if (hole < 2.7) s.dot(...ukePt(u, v, 2), "#f5e3be");
+  }
+  // Wooden bridge below the soundhole.
+  for (let u = -2; u <= 2; u++) s.dot(...ukePt(u, -4, 3), "#4a2418");
+  // Straight dark rosewood fretboard neck with silver fret ticks.
+  for (let v = 7; v <= 19; v++) {
+    for (let u = -1; u <= 1; u++) {
+      s.dot(...ukePt(u, v, 1), "#4a2a20");
+      s.dot(...ukePt(u, v, 2), v % 3 === 0 ? "#b8b4ad" : "#36201c");
+    }
+  }
+  // Slotted ukulele headstock + 4 metallic tuning pegs.
+  for (let v = 20; v <= 24; v++) for (let u = -2; u <= 2; u++) {
+    s.dot(...ukePt(u, v, 1), "#7a4024");
+    s.dot(...ukePt(u, v, 2), "#9c5630");
+  }
+  for (const pv of [21, 23]) for (const pu of [-3, 3]) s.dot(...ukePt(pu, pv, 2), "#e6ebe8");
+  // Pale ukulele strings running cleanly from bridge to headstock.
+  for (const su of [-1, 1]) s.rod(ukePt(su, -4, 3), ukePt(su, 20, 3), 0, "#faf4e1");
+  // Subtle RoR2 electric cyan sparks crackling off the lower bout edge without hiding the wood.
+  s.dot(...ukePt(-7, -5, 3), "#7ef2ff");
+  s.dot(...ukePt(-8, -4, 4), "#e0fdff");
+  s.dot(...ukePt(7, -3, 3), "#7ef2ff");
+  s.dot(...ukePt(8, -2, 4), "#e0fdff");
   return s;
 }
 
@@ -354,6 +388,41 @@ export function stool() {
   s.box(-7, 11, -7, 7, 13, 7, "#4d321e");
   s.box(-6, 12, -6, 6, 13, 6, "#c28c4e");
   for (const z of [-2, 2]) s.box(-6, 13, z, 6, 13, z, "#8c6038");
+  return s;
+}
+
+export function frinos() {
+  const s = sculpture(29, 23, 29);
+  // Hades 2 — Frinos the familiar toad: wide squat emerald-olive body, pale cream throat pouch,
+  // folded hind haunches & webbed toes, wide frog smile, and big bulging golden eyes.
+  // Folded muscular hind legs + splayed webbed back feet.
+  for (const side of [-1, 1]) {
+    s.orb([side * 8, 4, -3], [4, 4, 5], (x, y) => y > 1 ? "#3e7842" : "#2c5931");
+    s.orb([side * 10, 1, 1], [3, 1, 3], "#36693a");
+    for (const tz of [-1, 1, 3]) s.dot(side * 12, 1, tz, "#4f8c4d");
+    // Chubby front arms & little splayed toes.
+    s.rod([side * 6, 4, 5], [side * 7, 1, 9], 1, "#448046");
+    for (const tx of [-1, 0, 1]) s.dot(side * 7 + tx, 1, 11, "#589954");
+  }
+  // Wide, chubby round toad torso with dorsal emerald spots and soft yellow-cream throat pouch.
+  s.orb([0, 6, 0], [9, 6, 9], (x, y, z) => {
+    if (y < -1 && z > -2) return "#dbe4b0";
+    if (y < 1 && z > 4) return "#cad698";
+    const spot = ((x + 3) ** 2 + (z + 2) ** 2 < 5) || ((x - 4) ** 2 + (z + 1) ** 2 < 5) || (x * x + (z + 5) ** 2 < 5);
+    if (y > 2 && spot) return "#24472b";
+    return y > 2 ? "#4d8c4b" : y > -1 ? "#3c733e" : "#2e5c32";
+  });
+  // Soft rounded chin / throat pouch + crisp wide smiling mouth line.
+  s.orb([0, 4, 7], [6, 3, 4], (_x, y) => y < 0 ? "#e4ecc0" : "#cdd99c");
+  for (let x = -5; x <= 5; x++) s.dot(x, 6, 10 - Math.floor(Math.abs(x) / 3), "#1b291e");
+  // Big iconic bulging golden-amber Frinos eyes with horizontal dark pupils & bright catchlights.
+  for (const side of [-1, 1]) {
+    const ex = side * 5, ey = 12, ez = 5;
+    s.orb([ex, ey, ez], [3, 3, 3], (_x, y, z) => z < 1 || y > 1 ? "#3b733e" : "#2b5730");
+    s.orb([ex, ey, ez + 1], [2, 2, 2], "#ffd94a");
+    s.box(ex - 1, ey, ez + 3, ex + 1, ey, ez + 3, "#151a17");
+    s.dot(ex + side, ey + 1, ez + 3, "#fff9d6");
+  }
   return s;
 }
 

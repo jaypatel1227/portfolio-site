@@ -7,7 +7,7 @@ import { rock } from "../models/rock";
 import { fill, model, type VoxelModel } from "../voxel/grid";
 import { createReveal } from "../voxel/reveal";
 
-const COLORS = [...PALETTE, "#c94c54", "#f1ead8", "#273d50", "#79a66a"];
+const COLORS = [...PALETTE, "#c94c54", "#f1ead8", "#273d50"];
 export function* buildSmallProps(seed: number, batch: BatchLayers, sky: THREE.Group) {
   const places = smallPlaces(seed), meshes: THREE.InstancedMesh[] = [];
   const make = (width: number, height: number, depth: number, sample: (x: number, y: number, z: number) => number) => {
@@ -44,25 +44,6 @@ export function* buildSmallProps(seed: number, batch: BatchLayers, sky: THREE.Gr
     if ((x / 9) ** 2 + ((y - 4) / 5) ** 2 + (z / 5) ** 2 < 1) return (x + Math.floor(z/2)) % 5 === 0 ? 3 : 16;
     return 0;
   }), places.cat, 0.033, 0.05);
-  // Plump familiar toad (Hades 2 Frinos) perched right beside the pond bank.
-  const frog = yield* add(make(17, 13, 17, (x, y, z) => {
-    // Tucked webbed hind legs and front toes.
-    if (y <= 2 && Math.abs(x) >= 5 && Math.abs(x) <= 7 && z >= -5 && z <= 2) return z < -2 ? 9 : 10;
-    if (y <= 1 && Math.abs(x) >= 2 && Math.abs(x) <= 5 && z >= 4 && z <= 6) return 10;
-    // Wide round toad torso with pale cream-mint belly and rosy cheek spots.
-    if ((x / 6.5) ** 2 + ((y - 4.2) / 4.2) ** 2 + (z / 6.2) ** 2 < 1) {
-      if (y < 3 && z > -2) return 21;
-      if (y >= 3 && y <= 5 && z >= 3 && Math.abs(x) >= 3 && Math.abs(x) <= 5) return 20;
-      if (y >= 6 && (Math.abs(x) + Math.abs(z + 1)) % 4 === 0) return 9;
-      return y < 4 ? 10 : 27;
-    }
-    // Raised golden-amber eye ridges on top of the brow.
-    if (Math.abs(x) >= 2 && Math.abs(x) <= 4 && z >= 2 && z <= 5 && y >= 7 && y <= 10) {
-      if (z >= 4 && Math.abs(x) === 3 && y === 9) return 2;
-      return y >= 8 && z >= 3 ? 17 : 27;
-    }
-    return 0;
-  }), places.frog, 0.044, 0.04, 0.45);
   yield* add(rock(seed + 9), { x: places.hiker.x + 0.23, z: places.hiker.z + 0.5 }, 0.065);
   yield* add(make(15, 38, 11, (x, y, z) => {
     if (y < 11) return Math.abs(x) > 1 && Math.abs(x) < 5 && Math.abs(z) < 3 ? y < 2 ? 2 : 22 : 0;
@@ -84,7 +65,7 @@ export function* buildSmallProps(seed: number, batch: BatchLayers, sky: THREE.Gr
   const reveal = createReveal(meshes);
   return {
     get amount() { return reveal.amount; },
-    update(time: number, player: Point, amount: number, camera: THREE.OrthographicCamera, dt: number) {
+    update(time: number, _player: Point, amount: number, camera: THREE.OrthographicCamera, dt: number) {
       const progress = reveal.update(amount, dt);
       if (progress === 0) {
         constellation.visible = false;
@@ -95,7 +76,6 @@ export function* buildSmallProps(seed: number, batch: BatchLayers, sky: THREE.Gr
       constellation.position.set(camera.left + (camera.right - camera.left) * 0.18, camera.top - (camera.top - camera.bottom) * 0.2, -148);
       constellation.scale.setScalar((camera.top - camera.bottom) * 0.025);
       cat.position.y = Math.sin(time * 1.7) * 0.012;
-      frog.position.y = Math.hypot(player.x - places.frog.x, player.z - places.frog.z) < 3 ? Math.max(0, Math.sin(time * 4)) * 0.45 : 0;
     },
   };
 }
