@@ -17,7 +17,7 @@ void it("bakes every close-view prop with its original colors, independently of 
   assert.equal(work.next().done, false);
   assert.equal(meshes.length, 0);
   finish(work);
-  assert.equal(meshes.length, 14);
+  assert.equal(meshes.length, 13);
   assert.ok(meshes.every((mesh) => !mesh.visible));
   for (const index of [24, 25, 26, 27]) assert.ok(used.has(index));
   for (const mesh of meshes) { mesh.geometry.dispose(); mesh.material.dispose(); }

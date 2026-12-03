@@ -36,11 +36,6 @@ export function* buildSmallProps(seed: number, batch: BatchLayers, sky: THREE.Gr
   const trailSpots = Array.from({ length: 18 }, (_, i) => ({ x: places.snail.x - i * 0.06, z: places.snail.z + Math.sin(i * 0.3) * 0.08, scale: 0.013, y: 0.04 }));
   const trailMesh = yield* batch(trail, trailSpots, COLORS); trailMesh.visible = false; meshes.push(trailMesh);
   yield* add(make(15, 3, 15, (x, y, z) => Math.abs(Math.hypot(x, z) - 5) < 1.2 ? y === 2 && x < 3 ? 18 : y === 0 ? 4 : 16 : 0), places.ring, 0.025, 0.14);
-  const letters = ["10001110", "10001001", "10001110", "10001000", "11101000"];
-  yield* add(make(19, 17, 1, (x, y) => {
-    const row = Math.floor((14 - y) / 2), col = Math.floor((x + 8) / 2);
-    return row >= 0 && row < 5 && col >= 0 && col < 8 && letters[row][col] === "1" ? 2 : 3;
-  }), places.carving, 0.039, 2.0);
   const cat = yield* add(make(21, 13, 15, (x, y, z) => {
     if (x >= 3 && x <= 8 && z > 1 && z <= 6 && y > 3 && y <= 9) {
       if (z === 6 && y === 7 && (x === 4 || x === 7)) return 2;
