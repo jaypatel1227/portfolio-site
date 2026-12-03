@@ -8,7 +8,7 @@ import { greatTree } from "./oak.ts";
 import { island } from "./ground.ts";
 import { lantern, sign } from "./props.ts";
 import { pine } from "./pine.ts";
-import { rock } from "./rock.ts";
+import { boulderVariant, rock } from "./rock.ts";
 import { fish, fox, owl, rabbit } from "./animals.ts";
 import { sculpture } from "./sculpt.ts";
 import { fieldKit } from "./relics.ts";
@@ -34,6 +34,21 @@ void it("keeps flat orbs round along their nonzero axes", () => {
   assert.equal(voxel(s.voxels, 0, 1, 0), 0);
   assert.equal(voxel(s.voxels, 1, 0, 1), 0);
   assert.equal(s.voxels.cells.filter(Boolean).length, 5);
+});
+
+void it("keeps every boulder variant aligned with its south-side collision footprint", () => {
+  for (let variant = 0; variant < 4; variant++) {
+    const m = boulderVariant(2026 + variant * 37, variant);
+    const cx = Math.floor(m.width / 2), cz = Math.floor(m.depth / 2);
+    let maxSouth = 0;
+    for (let z = cz; z < m.depth; z++) {
+      for (let y = 0; y <= 4; y++) {
+        if (voxel(m, cx, y, z) > 0) maxSouth = Math.max(maxSouth, z - cz);
+      }
+    }
+    // World batches boulderVariant at scale * 0.72 against obstacle radius scale * 5 (6.94 voxels).
+    assert.ok(maxSouth >= 6, `variant ${variant} south extent ${maxSouth} leaves an invisible barrier`);
+  }
 });
 
 void it("preserves the established seed's voxel artwork", () => {

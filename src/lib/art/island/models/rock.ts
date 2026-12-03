@@ -57,14 +57,15 @@ export function boulderVariant(seed: number, variant: number): VoxelModel {
       mossZone = y >= 9 && (Math.sin(x * 0.7 + phase) + Math.cos(z * 0.8 - phase) > 0.65);
       topEdge = y >= 9;
     } else {
-      // Rugged twin-stone woodland cairn: tall angular crag + companion leaning stone.
+      // Rugged twin-stone woodland cairn: tall angular crag + companion leaning stone,
+      // centered in Z so its south face meets the circular boulder obstacle footprint cleanly.
       const mainCap = 14.5 - Math.max(0, x * 0.62 - z * 0.35, -x * 0.78 + z * 0.48, -z * 0.85);
-      const main = Math.hypot((x + 1.8) / 7.2, (z + 0.8) / 6.6) < 1.02 && y <= mainCap;
-      const sideCap = 8.2 - Math.max(0, (x - 5.2) * 0.7, -(z - 2.5) * 0.65);
-      const side = Math.hypot((x - 5.2) / 4.6, (z - 2.2) / 4.2) < 1.0 && y <= sideCap;
+      const main = Math.hypot((x + 1.6) / 7.6, z / 7.2) < 1.02 && y <= mainCap;
+      const sideCap = 8.4 - Math.max(0, (x - 4.6) * 0.65, -(z - 1.8) * 0.6);
+      const side = Math.hypot((x - 4.6) / 4.8, (z - 1.6) / 4.8) < 1.0 && y <= sideCap;
       solid = main || side;
-      crack = Math.hypot(x - 2.2, z - 0.8) < 1.6 && y < 6;
-      mossZone = (y <= 3 && Math.hypot(x - 1.5, z - 1.5) < 4.5) || (y >= 6 && y <= 8 && x < -2 && z > 0);
+      crack = Math.hypot(x - 2.0, z - 0.6) < 1.5 && y < 6;
+      mossZone = (y <= 3 && Math.hypot(x - 1.4, z - 1.2) < 4.5) || (y >= 6 && y <= 8 && x < -2 && z > 0);
       topEdge = (main && y >= mainCap - 1.4) || (side && y >= sideCap - 1.1);
     }
 
