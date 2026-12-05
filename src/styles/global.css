@@ -393,10 +393,36 @@ h1 {
   max-width: 52rem;
 }
 
+.blog-views {
+  display: flex;
+  gap: 0.9rem;
+  margin-top: 1rem;
+  color: var(--color-muted);
+}
+
+.blog-views [aria-current="page"] {
+  color: var(--color-accent-soft);
+  text-decoration: underline;
+}
+
+.blog-more {
+  display: inline-block;
+  margin-top: 0.85rem;
+  color: var(--color-accent-soft);
+}
+
 .post-archive {
   display: grid;
   gap: 1.75rem;
   margin-top: clamp(1.75rem, 5vw, 3.25rem);
+}
+
+.archive-controls:not([hidden]) + .post-archive {
+  margin-top: 0.75rem;
+}
+
+.effort-results {
+  border-top: 1px solid var(--color-line);
 }
 
 .archive-year {
