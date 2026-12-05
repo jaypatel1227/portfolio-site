@@ -1,0 +1,28 @@
+---
+import type { PostFrontmatter } from "../data/site";
+
+interface Props {
+  effort: NonNullable<PostFrontmatter["effort"]>;
+}
+
+const { effort } = Astro.props;
+---
+
+<span class="post-effort" data-effort={effort}>{effort} human effort</span>
+
+<style>
+  .post-effort {
+    display: inline-block;
+    padding: 0.12em 0.55em;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    line-height: 1.2;
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+
+  .post-effort[data-effort="high"] {
+    border-color: var(--color-accent-soft);
+    color: var(--color-accent-soft);
+  }
+</style>

@@ -22,3 +22,12 @@ void it("groups linked posts by UTC year and sorts newest first", () => {
     ],
   );
 });
+
+void it("breaks same-day ties by descending numeric post URL", () => {
+  const posts = [8, 7, 10].map((id) => ({
+    frontmatter: { pubDate: "2026-12-05", title: "post", description: "description" },
+    url: `/posts/${id}`,
+  }));
+  const urls = groupPostsByYear(posts).get(2026)?.map(({ url }) => url);
+  assert.deepEqual(urls, ["/posts/10", "/posts/8", "/posts/7"]);
+});

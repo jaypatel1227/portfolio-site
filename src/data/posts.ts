@@ -1,5 +1,7 @@
 import type { PostFrontmatter } from "./site";
 
+const byUrl = new Intl.Collator("en", { numeric: true });
+
 export function groupPostsByYear(
   posts: { frontmatter: PostFrontmatter; url?: string }[],
 ) {
@@ -7,7 +9,7 @@ export function groupPostsByYear(
     .flatMap(({ frontmatter, url }) =>
       url ? [{ frontmatter, url, date: new Date(frontmatter.pubDate) }] : [],
     )
-    .sort((a, b) => b.date.getTime() - a.date.getTime());
+    .sort((a, b) => b.date.getTime() - a.date.getTime() || byUrl.compare(b.url, a.url));
 
   const years = new Map<number, typeof datedPosts>();
   for (const post of datedPosts) {

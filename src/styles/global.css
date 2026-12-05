@@ -440,7 +440,11 @@ h1 {
   color: var(--color-muted);
 }
 
-.post-list time {
+.post-list .entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
   font-size: 0.95rem;
   letter-spacing: 0.02em;
   color: var(--color-muted);
@@ -462,8 +466,8 @@ h1 {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "title date"
-      "desc .";
+      "title meta"
+      "desc meta";
     column-gap: 1.5rem;
   }
 
@@ -475,10 +479,11 @@ h1 {
     grid-area: desc;
   }
 
-  .post-list time {
-    grid-area: date;
-    align-self: baseline;
-    white-space: nowrap;
+  .post-list .entry-meta {
+    grid-area: meta;
+    display: grid;
+    align-content: start;
+    justify-items: end;
   }
 }
 
@@ -489,6 +494,7 @@ h1 {
 .post-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.45rem 0.6rem;
   font-size: 0.95rem;
   letter-spacing: 0.03em;

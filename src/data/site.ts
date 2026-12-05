@@ -63,6 +63,7 @@ export type PostFrontmatter = {
   pubDate: Date | string;
   updatedDate?: Date | string;
   author?: string;
+  effort?: "low" | "medium" | "high";
   tags?: string[];
   image?: {
     url: string;

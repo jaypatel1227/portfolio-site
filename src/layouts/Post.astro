@@ -1,5 +1,6 @@
 ---
 import Base from "./Base.astro";
+import PostEffort from "../components/PostEffort.astro";
 import {
   absUrl,
   blogPostingJsonLd,
@@ -63,6 +64,14 @@ const jsonLd = [
               <span>
                 updated <time datetime={new Date(updated).toISOString()}>{formatDate(updated)}</time>
               </span>
+            </>
+          )
+        }
+        {
+          frontmatter.effort && (
+            <>
+              <span aria-hidden="true">/</span>
+              <PostEffort effort={frontmatter.effort} />
             </>
           )
         }

@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import PostEffort from "../components/PostEffort.astro";
 import { groupPostsByYear } from "../data/posts";
 import type { PostFrontmatter } from "../data/site";
 
@@ -43,9 +44,12 @@ const dateLabel = new Intl.DateTimeFormat("en-US", {
                     <a href={url}>
                       <h3>{frontmatter.title.toLowerCase()}</h3>
                       <p>{frontmatter.description.toLowerCase()}</p>
-                      <time datetime={date.toISOString()}>
-                        {dateLabel.format(date).toLowerCase()}
-                      </time>
+                      <div class="entry-meta">
+                        <time datetime={date.toISOString()}>
+                          {dateLabel.format(date).toLowerCase()}
+                        </time>
+                        {frontmatter.effort && <PostEffort effort={frontmatter.effort} />}
+                      </div>
                     </a>
                   </li>
                 ))}
