@@ -1,0 +1,242 @@
+---
+import ArchiveListbox from "./ArchiveListbox.astro";
+
+interface Props {
+  tags: string[];
+}
+
+const { tags } = Astro.props;
+---
+
+<form class="archive-controls" role="search" aria-label="find blog posts" hidden>
+  <div class="archive-fields">
+    <label class="archive-search">search <input name="q" type="search" placeholder="title, description, or tag" /></label>
+    <ArchiveListbox name="sort" options={[
+      { value: "newest", label: "newest" },
+      { value: "human", label: "most human" },
+    ]} />
+    <ArchiveListbox name="human" options={[
+      { value: "", label: "all" },
+      { value: "high", label: "high" },
+      { value: "medium", label: "medium" },
+      { value: "low", label: "low" },
+    ]} />
+  </div>
+  {tags.length > 0 && (
+    <fieldset class="archive-tags">
+      <legend>tags</legend>
+      {["", ...tags].map((tag) => (
+        <label>
+          <input class="sr-only" type="radio" name="tag" value={tag} checked={tag === ""} />
+          <span>{tag.toLowerCase() || "all tags"}</span>
+        </label>
+      ))}
+    </fieldset>
+  )}
+  <p class="archive-status" role="status"></p>
+</form>
+
+<script>
+  import { filterArchivePosts, isHumanRating } from "../data/posts";
+  import { initArchiveListbox } from "../lib/archiveListbox";
+
+  function initArchive() {
+    const form = document.querySelector<HTMLFormElement>(".archive-controls");
+    const root = form?.closest(".blog");
+    const results = root?.querySelector<HTMLOListElement>(".human-results");
+    const status = form?.querySelector(".archive-status");
+    if (!form || !root || !results || !status) return;
+
+    const years = [...root.querySelectorAll<HTMLElement>(".archive-year")];
+    const entries = [...root.querySelectorAll<HTMLLIElement>("li[data-post]")]
+      .flatMap((row) => {
+        const url = row.dataset.post;
+        const date = row.querySelector("time")?.dateTime;
+        const list = row.parentElement;
+        const human = row.dataset.level;
+        if (!url || !date || !list) return [];
+        return [{
+          row,
+          list,
+          url,
+          date: new Date(date),
+          frontmatter: {
+            title: row.querySelector("h3")?.textContent ?? "",
+            description: row.querySelector("p")?.textContent ?? "",
+            tags: JSON.parse(row.dataset.tags ?? "[]") as string[],
+            human: isHumanRating(human) ? human : undefined,
+            pubDate: date,
+          },
+        }];
+      });
+
+    const query = new URLSearchParams(location.search);
+    const fields = {
+      q: form.elements.namedItem("q") as HTMLInputElement,
+      sort: form.elements.namedItem("sort") as HTMLInputElement,
+      human: form.elements.namedItem("human") as HTMLInputElement,
+    };
+    fields.q.value = query.get("q") ?? "";
+    fields.sort.value = query.get("sort") === "human" ? "human" : "newest";
+    const initialHuman = query.get("human");
+    fields.human.value = isHumanRating(initialHuman) ? initialHuman : "";
+    for (const listbox of form.querySelectorAll<HTMLElement>("[data-archive-listbox]")) {
+      initArchiveListbox(listbox);
+    }
+    const initialTag = query.get("tag") ?? "";
+    for (const input of form.querySelectorAll<HTMLInputElement>('[name="tag"]')) {
+      if (input.value === initialTag) input.checked = true;
+    }
+
+    let lastSort = "newest";
+    const update = () => {
+      const sort = fields.sort.value === "human" ? "human" : "newest";
+      const human = isHumanRating(fields.human.value) ? fields.human.value : undefined;
+      const tag = new FormData(form).get("tag")?.toString() ?? "";
+      const search = fields.q.value.trim();
+      const matches = filterArchivePosts(entries, { sort, human, tag, search });
+      const visible = new Set(matches);
+
+      if (sort === "human") results.replaceChildren(...matches.map(({ row }) => row));
+      else if (lastSort === "human") {
+        for (const { list, row } of entries) list.append(row);
+      }
+      lastSort = sort;
+      for (const entry of entries) entry.row.hidden = !visible.has(entry);
+      for (const year of years) {
+        year.hidden = sort === "human" || !year.querySelector("li:not([hidden])");
+      }
+      results.hidden = sort !== "human" || matches.length === 0;
+      status.textContent = matches.length
+        ? `${matches.length} ${matches.length === 1 ? "post" : "posts"}`
+        : "no posts match these filters.";
+
+      const url = new URL(location.href);
+      for (const [key, value] of Object.entries({
+        q: search,
+        sort: sort === "human" ? sort : "",
+        human,
+        tag,
+      })) {
+        if (value) url.searchParams.set(key, value);
+        else url.searchParams.delete(key);
+      }
+      if (url.href !== location.href) history.replaceState(history.state, "", url);
+    };
+
+    form.addEventListener("input", update);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      update();
+    });
+    update();
+    form.hidden = false;
+  }
+
+  initArchive();
+</script>
+
+<style>
+  .archive-controls {
+    margin-top: 1.5rem;
+    color: var(--color-muted);
+  }
+
+  .archive-fields {
+    --control-height: 2.6rem;
+    --control-padding: 0.25em 0.55em;
+    --control-radius: 0.35rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(8rem, 0.26fr));
+    gap: 0.65rem 0.75rem;
+    line-height: 1.2;
+  }
+
+  .archive-search {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .archive-search input {
+    min-width: 0;
+    min-height: var(--control-height);
+    padding-block: var(--control-padding);
+    padding-inline: 0.75em;
+    border: 1px solid var(--color-line);
+    border-radius: var(--control-radius);
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  .archive-search input::placeholder {
+    color: var(--color-muted);
+    opacity: 0.7;
+  }
+
+  .archive-search input:focus-visible {
+    outline: 1px solid var(--color-accent-soft);
+    outline-offset: 2px;
+  }
+
+  .archive-search input::-webkit-search-cancel-button {
+    appearance: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 3 6 6m0-6-6 6' fill='none' stroke='black' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    cursor: pointer;
+  }
+
+  .archive-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.85rem;
+  }
+
+  .archive-tags legend {
+    margin-bottom: 0.35rem;
+    line-height: 1.2;
+  }
+
+  .archive-tags span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.85rem;
+    padding: 0.08em 0.65em 0.28em;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    line-height: 1.15;
+    cursor: pointer;
+  }
+
+  .archive-tags label:hover span {
+    background: color-mix(in srgb, var(--color-line) 40%, var(--color-paper));
+  }
+
+  .archive-tags input:checked + span {
+    color: var(--color-accent-soft);
+    border-color: var(--color-accent-soft);
+  }
+
+  .archive-tags input:focus-visible + span {
+    outline: 1px solid var(--color-accent-soft);
+    outline-offset: 2px;
+  }
+
+  .archive-status {
+    margin-top: 0.7rem;
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 38rem) {
+    .archive-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .archive-search {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

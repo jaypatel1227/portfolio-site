@@ -1,5 +1,6 @@
 ---
 import Base from "./Base.astro";
+import PostHuman from "../components/PostHuman.astro";
 import {
   absUrl,
   blogPostingJsonLd,
@@ -63,6 +64,14 @@ const jsonLd = [
               <span>
                 updated <time datetime={new Date(updated).toISOString()}>{formatDate(updated)}</time>
               </span>
+            </>
+          )
+        }
+        {
+          frontmatter.human && (
+            <>
+              <span aria-hidden="true">/</span>
+              <PostHuman human={frontmatter.human} />
             </>
           )
         }

@@ -1,0 +1,113 @@
+---
+interface Props {
+  name: string;
+  options: { value: string; label: string }[];
+}
+
+const { name, options } = Astro.props;
+const id = `archive-${name}`;
+---
+
+<div class="archive-listbox" data-archive-listbox>
+  <span id={`${id}-label`}>{name}</span>
+  <input name={name} type="hidden" value={options[0].value} />
+  <button
+    type="button"
+    aria-haspopup="listbox"
+    aria-expanded="false"
+    aria-controls={id}
+    aria-labelledby={`${id}-label ${id}-value`}
+  >
+    <span id={`${id}-value`} data-value-label>{options[0].label}</span>
+    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none">
+      <path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  </button>
+  <ul id={id} role="listbox" aria-labelledby={`${id}-label`} hidden>
+    {options.map(({ value, label }, index) => (
+      <li role="option" aria-selected={index === 0 ? "true" : "false"} tabindex="-1" data-value={value}>
+        {label}
+      </li>
+    ))}
+  </ul>
+</div>
+
+<style>
+  .archive-listbox {
+    position: relative;
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  button,
+  ul {
+    border: 1px solid var(--color-line);
+    border-radius: var(--control-radius);
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4em;
+    min-height: var(--control-height);
+    padding-block: var(--control-padding);
+    padding-inline: 0.75em;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  button svg {
+    flex: none;
+    margin-top: 0.25em;
+    color: var(--color-muted);
+  }
+
+  button:hover,
+  button[aria-expanded="true"] {
+    border-color: var(--color-muted);
+  }
+
+  button[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+
+  button:focus-visible {
+    outline: 1px solid var(--color-accent-soft);
+    outline-offset: 2px;
+  }
+
+  ul {
+    position: absolute;
+    z-index: 2;
+    inset: calc(100% + 0.3rem) 0 auto;
+    padding: 0.2rem;
+    box-shadow: 0 0.45rem 1rem #0005;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    min-height: 2.15rem;
+    padding: 0.08em 0.52em 0.28em;
+    border-radius: 0.2rem;
+    cursor: pointer;
+  }
+
+  li:hover,
+  li:focus {
+    background: color-mix(in srgb, var(--color-line) 50%, var(--color-paper));
+  }
+
+  li[aria-selected="true"] {
+    color: var(--color-accent-soft);
+  }
+
+  li:focus-visible {
+    outline: 1px solid var(--color-accent-soft);
+    outline-offset: -1px;
+  }
+</style>
