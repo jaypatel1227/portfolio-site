@@ -1,4 +1,6 @@
 ---
+import ArchiveListbox from "./ArchiveListbox.astro";
+
 interface Props {
   tags: string[];
 }
@@ -8,23 +10,17 @@ const { tags } = Astro.props;
 
 <form class="archive-controls" role="search" aria-label="find blog posts" hidden>
   <div class="archive-fields">
-    <label>search <input name="q" type="search" /></label>
-    <label>
-      sort
-      <select name="sort">
-        <option value="newest">newest</option>
-        <option value="effort">effort</option>
-      </select>
-    </label>
-    <label>
-      effort
-      <select name="effort">
-        <option value="">all</option>
-        <option value="high">high</option>
-        <option value="medium">medium</option>
-        <option value="low">low</option>
-      </select>
-    </label>
+    <label class="archive-search">search <input name="q" type="search" placeholder="title, description, or tag" /></label>
+    <ArchiveListbox name="sort" options={[
+      { value: "newest", label: "newest" },
+      { value: "effort", label: "effort" },
+    ]} />
+    <ArchiveListbox name="effort" options={[
+      { value: "", label: "all" },
+      { value: "high", label: "high" },
+      { value: "medium", label: "medium" },
+      { value: "low", label: "low" },
+    ]} />
   </div>
   {tags.length > 0 && (
     <fieldset class="archive-tags">
@@ -42,6 +38,7 @@ const { tags } = Astro.props;
 
 <script>
   import { filterArchivePosts, isPostEffort } from "../data/posts";
+  import { initArchiveListbox } from "../lib/archiveListbox";
 
   function initArchive() {
     const form = document.querySelector<HTMLFormElement>(".archive-controls");
@@ -76,13 +73,16 @@ const { tags } = Astro.props;
     const query = new URLSearchParams(location.search);
     const fields = {
       q: form.elements.namedItem("q") as HTMLInputElement,
-      sort: form.elements.namedItem("sort") as HTMLSelectElement,
-      effort: form.elements.namedItem("effort") as HTMLSelectElement,
+      sort: form.elements.namedItem("sort") as HTMLInputElement,
+      effort: form.elements.namedItem("effort") as HTMLInputElement,
     };
     fields.q.value = query.get("q") ?? "";
     fields.sort.value = query.get("sort") === "effort" ? "effort" : "newest";
     const initialEffort = query.get("effort");
     fields.effort.value = isPostEffort(initialEffort) ? initialEffort : "";
+    for (const listbox of form.querySelectorAll<HTMLElement>("[data-archive-listbox]")) {
+      initArchiveListbox(listbox);
+    }
     const initialTag = query.get("tag") ?? "";
     for (const input of form.querySelectorAll<HTMLInputElement>('[name="tag"]')) {
       if (input.value === initialTag) input.checked = true;
@@ -142,48 +142,77 @@ const { tags } = Astro.props;
     color: var(--color-muted);
   }
 
-  .archive-fields,
-  .archive-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem 0.85rem;
-  }
-
-  .archive-fields label {
+  .archive-fields {
+    --control-height: 2.6rem;
+    --control-padding: 0.25em 0.55em;
+    --control-radius: 0.35rem;
     display: grid;
-    gap: 0.15rem;
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(7rem, 0.26fr));
+    gap: 0.65rem 0.75rem;
+    line-height: 1.2;
   }
 
-  .archive-fields label:first-child {
-    flex: 1 1 12rem;
+  .archive-search {
+    display: grid;
+    gap: 0.35rem;
     min-width: 0;
   }
 
-  .archive-fields input,
-  .archive-fields select {
+  .archive-search input {
     min-width: 0;
-    padding: 0.35rem 0.55rem;
+    min-height: var(--control-height);
+    padding-block: var(--control-padding);
+    padding-inline: 0.75em;
     border: 1px solid var(--color-line);
-    border-radius: 0.3rem;
+    border-radius: var(--control-radius);
     background: var(--color-paper);
     color: var(--color-ink);
   }
 
+  .archive-search input::placeholder {
+    color: var(--color-muted);
+    opacity: 0.7;
+  }
+
+  .archive-search input:focus-visible {
+    outline: 1px solid var(--color-accent-soft);
+    outline-offset: 2px;
+  }
+
+  .archive-search input::-webkit-search-cancel-button {
+    appearance: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 3 6 6m0-6-6 6' fill='none' stroke='black' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    cursor: pointer;
+  }
+
   .archive-tags {
-    margin-top: 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.4rem;
+    margin-top: 0.85rem;
   }
 
   .archive-tags legend {
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.35rem;
+    line-height: 1.2;
   }
 
   .archive-tags span {
-    display: inline-block;
-    padding: 0.1rem 0.55rem;
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.85rem;
+    padding: 0.08em 0.65em 0.28em;
     border: 1px solid var(--color-line);
     border-radius: 999px;
+    line-height: 1.15;
     cursor: pointer;
+  }
+
+  .archive-tags label:hover span {
+    background: color-mix(in srgb, var(--color-line) 40%, var(--color-paper));
   }
 
   .archive-tags input:checked + span {
@@ -192,12 +221,22 @@ const { tags } = Astro.props;
   }
 
   .archive-tags input:focus-visible + span {
-    outline: 1px solid var(--color-ink);
+    outline: 1px solid var(--color-accent-soft);
     outline-offset: 2px;
   }
 
   .archive-status {
-    margin-top: 0.65rem;
+    margin-top: 0.7rem;
     font-size: 0.95rem;
+  }
+
+  @media (max-width: 38rem) {
+    .archive-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .archive-search {
+      grid-column: 1 / -1;
+    }
   }
 </style>

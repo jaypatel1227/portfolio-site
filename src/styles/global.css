@@ -414,11 +414,11 @@ h1 {
 .post-archive {
   display: grid;
   gap: 1.75rem;
-  margin-top: clamp(1.75rem, 5vw, 3.25rem);
+  margin-top: clamp(1.4rem, 3vw, 2.25rem);
 }
 
-.archive-controls:not([hidden]) + .post-archive {
-  margin-top: 0.75rem;
+.archive-controls:not([hidden]) ~ .post-archive {
+  margin-top: 0.9rem;
 }
 
 .effort-results {
