@@ -2,16 +2,16 @@
 import type { PostFrontmatter } from "../data/site";
 
 interface Props {
-  effort: NonNullable<PostFrontmatter["effort"]>;
+  human: NonNullable<PostFrontmatter["human"]>;
 }
 
-const { effort } = Astro.props;
+const { human } = Astro.props;
 ---
 
-<span class="post-effort" data-effort={effort}>{effort} human effort</span>
+<span class="post-human" data-human={human}>{human} human</span>
 
 <style>
-  .post-effort {
+  .post-human {
     display: inline-flex;
     align-items: center;
     min-height: 1.65em;
@@ -23,7 +23,7 @@ const { effort } = Astro.props;
     white-space: nowrap;
   }
 
-  .post-effort[data-effort="high"] {
+  .post-human[data-human="high"] {
     border-color: var(--color-accent-soft);
     color: var(--color-accent-soft);
   }

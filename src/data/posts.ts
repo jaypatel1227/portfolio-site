@@ -1,9 +1,9 @@
 import type { PostFrontmatter } from "./site";
 
 const byUrl = new Intl.Collator("en", { numeric: true });
-const effortRank = { high: 3, medium: 2, low: 1 } as const;
+const humanRank = { high: 3, medium: 2, low: 1 } as const;
 
-export function isPostEffort(value: string | null | undefined): value is keyof typeof effortRank {
+export function isHumanRating(value: string | null | undefined): value is keyof typeof humanRank {
   return value === "high" || value === "medium" || value === "low";
 }
 
@@ -15,9 +15,9 @@ function compareNewest(a: ArchivePost, b: ArchivePost) {
 
 export function filterArchivePosts<T extends ArchivePost>(
   posts: T[],
-  { sort, effort, tag, search }: {
-    sort: "newest" | "effort";
-    effort?: PostFrontmatter["effort"];
+  { sort, human, tag, search }: {
+    sort: "newest" | "human";
+    human?: PostFrontmatter["human"];
     tag?: string;
     search?: string;
   },
@@ -25,15 +25,15 @@ export function filterArchivePosts<T extends ArchivePost>(
   const terms = search?.toLowerCase().trim().split(/\s+/).filter(Boolean) ?? [];
   return posts.filter(({ frontmatter }) => {
     const { title, description, tags = [] } = frontmatter;
-    if (effort && frontmatter.effort !== effort) return false;
+    if (human && frontmatter.human !== human) return false;
     if (tag && !tags.includes(tag)) return false;
     if (terms.length === 0) return true;
     const text = [title, description, ...tags].join(" ").toLowerCase();
     return terms.every((term) => text.includes(term));
   }).sort((a, b) => {
-    if (sort === "effort") {
+    if (sort === "human") {
       const rank = ({ frontmatter }: ArchivePost) =>
-        frontmatter.effort ? effortRank[frontmatter.effort] : 0;
+        frontmatter.human ? humanRank[frontmatter.human] : 0;
       return rank(b) - rank(a) || compareNewest(a, b);
     }
     return compareNewest(a, b);

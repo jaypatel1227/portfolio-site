@@ -13,9 +13,9 @@ const { tags } = Astro.props;
     <label class="archive-search">search <input name="q" type="search" placeholder="title, description, or tag" /></label>
     <ArchiveListbox name="sort" options={[
       { value: "newest", label: "newest" },
-      { value: "effort", label: "effort" },
+      { value: "human", label: "most human" },
     ]} />
-    <ArchiveListbox name="effort" options={[
+    <ArchiveListbox name="human" options={[
       { value: "", label: "all" },
       { value: "high", label: "high" },
       { value: "medium", label: "medium" },
@@ -37,13 +37,13 @@ const { tags } = Astro.props;
 </form>
 
 <script>
-  import { filterArchivePosts, isPostEffort } from "../data/posts";
+  import { filterArchivePosts, isHumanRating } from "../data/posts";
   import { initArchiveListbox } from "../lib/archiveListbox";
 
   function initArchive() {
     const form = document.querySelector<HTMLFormElement>(".archive-controls");
     const root = form?.closest(".blog");
-    const results = root?.querySelector<HTMLOListElement>(".effort-results");
+    const results = root?.querySelector<HTMLOListElement>(".human-results");
     const status = form?.querySelector(".archive-status");
     if (!form || !root || !results || !status) return;
 
@@ -53,7 +53,7 @@ const { tags } = Astro.props;
         const url = row.dataset.post;
         const date = row.querySelector("time")?.dateTime;
         const list = row.parentElement;
-        const effort = row.dataset.level;
+        const human = row.dataset.level;
         if (!url || !date || !list) return [];
         return [{
           row,
@@ -64,7 +64,7 @@ const { tags } = Astro.props;
             title: row.querySelector("h3")?.textContent ?? "",
             description: row.querySelector("p")?.textContent ?? "",
             tags: JSON.parse(row.dataset.tags ?? "[]") as string[],
-            effort: isPostEffort(effort) ? effort : undefined,
+            human: isHumanRating(human) ? human : undefined,
             pubDate: date,
           },
         }];
@@ -74,12 +74,12 @@ const { tags } = Astro.props;
     const fields = {
       q: form.elements.namedItem("q") as HTMLInputElement,
       sort: form.elements.namedItem("sort") as HTMLInputElement,
-      effort: form.elements.namedItem("effort") as HTMLInputElement,
+      human: form.elements.namedItem("human") as HTMLInputElement,
     };
     fields.q.value = query.get("q") ?? "";
-    fields.sort.value = query.get("sort") === "effort" ? "effort" : "newest";
-    const initialEffort = query.get("effort");
-    fields.effort.value = isPostEffort(initialEffort) ? initialEffort : "";
+    fields.sort.value = query.get("sort") === "human" ? "human" : "newest";
+    const initialHuman = query.get("human");
+    fields.human.value = isHumanRating(initialHuman) ? initialHuman : "";
     for (const listbox of form.querySelectorAll<HTMLElement>("[data-archive-listbox]")) {
       initArchiveListbox(listbox);
     }
@@ -90,23 +90,23 @@ const { tags } = Astro.props;
 
     let lastSort = "newest";
     const update = () => {
-      const sort = fields.sort.value === "effort" ? "effort" : "newest";
-      const effort = isPostEffort(fields.effort.value) ? fields.effort.value : undefined;
+      const sort = fields.sort.value === "human" ? "human" : "newest";
+      const human = isHumanRating(fields.human.value) ? fields.human.value : undefined;
       const tag = new FormData(form).get("tag")?.toString() ?? "";
       const search = fields.q.value.trim();
-      const matches = filterArchivePosts(entries, { sort, effort, tag, search });
+      const matches = filterArchivePosts(entries, { sort, human, tag, search });
       const visible = new Set(matches);
 
-      if (sort === "effort") results.replaceChildren(...matches.map(({ row }) => row));
-      else if (lastSort === "effort") {
+      if (sort === "human") results.replaceChildren(...matches.map(({ row }) => row));
+      else if (lastSort === "human") {
         for (const { list, row } of entries) list.append(row);
       }
       lastSort = sort;
       for (const entry of entries) entry.row.hidden = !visible.has(entry);
       for (const year of years) {
-        year.hidden = sort === "effort" || !year.querySelector("li:not([hidden])");
+        year.hidden = sort === "human" || !year.querySelector("li:not([hidden])");
       }
-      results.hidden = sort !== "effort" || matches.length === 0;
+      results.hidden = sort !== "human" || matches.length === 0;
       status.textContent = matches.length
         ? `${matches.length} ${matches.length === 1 ? "post" : "posts"}`
         : "no posts match these filters.";
@@ -114,8 +114,8 @@ const { tags } = Astro.props;
       const url = new URL(location.href);
       for (const [key, value] of Object.entries({
         q: search,
-        sort: sort === "effort" ? sort : "",
-        effort,
+        sort: sort === "human" ? sort : "",
+        human,
         tag,
       })) {
         if (value) url.searchParams.set(key, value);
@@ -147,7 +147,7 @@ const { tags } = Astro.props;
     --control-padding: 0.25em 0.55em;
     --control-radius: 0.35rem;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(7rem, 0.26fr));
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(8rem, 0.26fr));
     gap: 0.65rem 0.75rem;
     line-height: 1.2;
   }

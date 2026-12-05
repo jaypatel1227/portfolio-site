@@ -1,6 +1,6 @@
 ---
 import Base from "./Base.astro";
-import PostEffort from "../components/PostEffort.astro";
+import PostHuman from "../components/PostHuman.astro";
 import {
   absUrl,
   blogPostingJsonLd,
@@ -68,10 +68,10 @@ const jsonLd = [
           )
         }
         {
-          frontmatter.effort && (
+          frontmatter.human && (
             <>
               <span aria-hidden="true">/</span>
-              <PostEffort effort={frontmatter.effort} />
+              <PostHuman human={frontmatter.human} />
             </>
           )
         }
