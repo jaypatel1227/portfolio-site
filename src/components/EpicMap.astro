@@ -1,0 +1,271 @@
+---
+import atlas from "../data/epicMap.json";
+
+const images = ["/epic-campus-map.png", "/epic-campus-map-mobile.png"];
+const [wide, portrait] = atlas.maps;
+const facts = new Map(Object.entries(atlas.facts));
+---
+
+<figure class="about-map" aria-label="Explore Epic’s Verona campus">
+  <div class="map-stage">
+    <picture class="about-backdrop">
+      <source media="(width < 768px)" srcset={images[1]} width={portrait.width * 2} height={portrait.height * 2} />
+      <img
+        src={images[0]}
+        width={wide.width * 2}
+        height={wide.height * 2}
+        alt="Top-down pixel-art map of Epic’s Verona campus, showing buildings, ponds, and paths."
+      />
+    </picture>
+    {atlas.maps.map(({ width, height, spots }, view) => (
+      <svg class:list={["footprints", { portrait: view === 1 }]} viewBox={`0 0 ${width} ${height}`} aria-label="campus buildings">
+        {spots.map(({ name, path }) => {
+          const [campus, label] = facts.get(name)!;
+          return (
+            <path
+              d={path}
+              fill-rule="evenodd"
+              role="button"
+              tabindex="0"
+              aria-label={name.toLowerCase()}
+              aria-description={label ? `${campus}. ${label}` : campus}
+              aria-expanded="false"
+              aria-controls="epic-map-card"
+              data-name={name.toLowerCase()}
+              data-campus={campus}
+              data-label={label || undefined}
+            />
+          );
+        })}
+      </svg>
+    ))}
+    <div id="epic-map-card" class="map-card" hidden>
+      <strong data-card-name></strong>
+      <span data-card-campus></span>
+      <p data-card-label hidden></p>
+    </div>
+  </div>
+  <figcaption>
+    © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
+    {" · "}
+    <a href="https://dcimapapps.danecounty.gov/arcgisimg/rest/services/ColorOrtho3Inch2026Web/ImageServer">Dane County imagery</a>
+  </figcaption>
+</figure>
+
+<script>
+  const stage = document.querySelector<HTMLElement>(".map-stage");
+  const card = document.querySelector<HTMLElement>("#epic-map-card");
+  const cardName = card?.querySelector("[data-card-name]");
+  const cardCampus = card?.querySelector("[data-card-campus]");
+  const cardLabel = card?.querySelector<HTMLElement>("[data-card-label]");
+
+  if (stage && card && cardName && cardCampus && cardLabel) {
+    let pinned: SVGPathElement | null = null;
+    let hovered: SVGPathElement | null = null;
+    let focused: SVGPathElement | null = null;
+    let active: SVGPathElement | null = null;
+    let leaveTimer: number | undefined;
+
+    const position = (spot: SVGPathElement) => {
+      const frame = stage.getBoundingClientRect();
+      const bounds = spot.getBoundingClientRect();
+      const above = bounds.top - frame.top >= frame.height / 2;
+      card.style.setProperty("--spot-x", `${bounds.left + bounds.width / 2 - frame.left}px`);
+      card.style.top = above ? "auto" : `${bounds.bottom - frame.top + 8}px`;
+      card.style.bottom = above ? `${frame.bottom - bounds.top + 8}px` : "auto";
+    };
+
+    const show = () => {
+      active?.setAttribute("aria-expanded", "false");
+      active = pinned ?? hovered ?? focused;
+      card.hidden = !active;
+      if (!active) return;
+      active.setAttribute("aria-expanded", "true");
+      cardName.textContent = active.dataset.name ?? "";
+      cardCampus.textContent = active.dataset.campus ?? "";
+      cardLabel.textContent = active.dataset.label ?? "";
+      cardLabel.hidden = !active.dataset.label;
+      position(active);
+    };
+
+    const clear = () => {
+      window.clearTimeout(leaveTimer);
+      pinned = hovered = focused = null;
+      show();
+    };
+    const deferHoverClose = () => {
+      window.clearTimeout(leaveTimer);
+      leaveTimer = window.setTimeout(() => {
+        hovered = null;
+        show();
+      }, 250);
+    };
+    card.addEventListener("pointerenter", () => window.clearTimeout(leaveTimer));
+    card.addEventListener("pointerleave", deferHoverClose);
+
+    for (const spot of stage.querySelectorAll<SVGPathElement>(".footprints path")) {
+      const toggle = () => {
+        const close = pinned === spot;
+        clear();
+        if (!close) {
+          pinned = spot;
+          show();
+        }
+      };
+      spot.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "mouse") return;
+        window.clearTimeout(leaveTimer);
+        if (pinned !== spot) pinned = null;
+        hovered = spot;
+        show();
+      });
+      spot.addEventListener("pointerleave", () => {
+        if (hovered !== spot) return;
+        deferHoverClose();
+      });
+      spot.addEventListener("focus", () => {
+        if (!spot.matches(":focus-visible")) return;
+        pinned = null;
+        hovered = null;
+        focused = spot;
+        show();
+      });
+      spot.addEventListener("blur", () => {
+        if (focused !== spot && pinned !== spot) return;
+        if (pinned === spot) pinned = null;
+        if (focused === spot) focused = null;
+        show();
+      });
+      spot.addEventListener("click", toggle);
+      spot.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        if (!event.repeat) toggle();
+      });
+    }
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && active) clear();
+    });
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Node) || !active) return;
+      if (!card.contains(event.target) && !(event.target instanceof SVGPathElement && stage.contains(event.target))) clear();
+    });
+    matchMedia("(width < 768px)").addEventListener("change", clear);
+    new ResizeObserver(() => {
+      if (active) position(active);
+    }).observe(stage);
+  }
+</script>
+
+<style>
+  .about-map {
+    flex: none;
+    margin: 1.75rem 0 0;
+  }
+
+  .map-stage {
+    position: relative;
+  }
+
+  .about-backdrop {
+    display: block;
+    mask-image:
+      linear-gradient(to right, transparent, black 7% 93%, transparent),
+      linear-gradient(to bottom, transparent, black 9% 91%, transparent);
+    mask-composite: intersect;
+    opacity: 0.9;
+  }
+
+  .about-backdrop img {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+  }
+
+  .footprints {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .footprints path {
+    fill: transparent;
+    stroke: transparent;
+    stroke-width: 4px;
+    vector-effect: non-scaling-stroke;
+    pointer-events: all;
+    cursor: pointer;
+  }
+
+  .footprints path[aria-expanded="true"],
+  .footprints path:focus-visible {
+    fill: #f2cf922a;
+    stroke: #edc58f;
+    stroke-width: 1.5px;
+  }
+
+  .footprints path:focus-visible {
+    outline: none;
+  }
+
+  .footprints.portrait {
+    display: none;
+  }
+
+  .map-card {
+    --card-width: min(15rem, 94%);
+    position: absolute;
+    left: clamp(0px, calc(var(--spot-x) - var(--card-width) / 2), calc(100% - var(--card-width)));
+    width: var(--card-width);
+    padding: 0.65rem 0.8rem;
+    border: 1px solid #a68760;
+    border-radius: 0.3rem;
+    background: var(--color-paper);
+    color: var(--color-muted);
+    box-shadow: 0 4px 14px #0008;
+    font: 0.8rem/1.35 system-ui, sans-serif;
+  }
+
+  .map-card strong,
+  .map-card span {
+    display: block;
+  }
+
+  .map-card strong {
+    color: #f2cf92;
+    font-size: 0.97rem;
+  }
+
+  .map-card p {
+    margin: 0.35rem 0 0;
+  }
+
+  figcaption {
+    margin-top: 0.25rem;
+    font-size: 0.85rem;
+    color: var(--color-muted);
+  }
+
+  @media (width < 768px) {
+    .footprints:not(.portrait) {
+      display: none;
+    }
+
+    .footprints.portrait {
+      display: block;
+    }
+
+    .footprints path:not([aria-expanded="true"]) {
+      stroke-width: 8px;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .about-map {
+      margin-top: 1rem;
+    }
+  }
+</style>
