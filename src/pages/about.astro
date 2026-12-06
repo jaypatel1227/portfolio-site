@@ -63,24 +63,20 @@ const description =
 
 <style>
   .about-backdrop {
-    flex: 1;
-    min-height: clamp(10rem, 23vw, 18rem);
-    max-height: 28rem;
+    flex: none;
+    aspect-ratio: 1600 / 624;
     margin-top: 1.75rem;
     background:
-      linear-gradient(to right, var(--color-paper), transparent 15% 85%, var(--color-paper)),
-      linear-gradient(to bottom, var(--color-paper), transparent 27%, var(--color-paper)),
-      url("/epic-campus.png") 66% center / cover no-repeat;
+      linear-gradient(to right, var(--color-paper), transparent 8% 92%, var(--color-paper)),
+      linear-gradient(to bottom, var(--color-paper), transparent 12% 83%, var(--color-paper)),
+      url("/epic-campus-map.png") center / contain no-repeat;
     image-rendering: pixelated;
-    opacity: 0.78;
+    opacity: 0.9;
   }
 
   @media (min-width: 64rem) {
     .about-backdrop {
-      flex: none;
-      aspect-ratio: 1600 / 624;
       margin-top: 1rem;
-      background-position: center;
     }
   }
 </style>
