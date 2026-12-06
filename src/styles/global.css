@@ -336,10 +336,6 @@ h1 {
     margin-top: 3.4rem;
     gap: 1.6rem;
   }
-
-  .post {
-    max-width: 42rem;
-  }
 }
 
 .home p a,
@@ -528,10 +524,36 @@ h1 {
   margin: 0;
 }
 
+.post {
+  max-width: 42rem;
+}
+
 .prose {
   font-size: 1.2rem;
   line-height: 1.55;
   overflow-wrap: anywhere;
+}
+
+.prose .post-art-float {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  height: auto;
+  margin: 0 auto 1.4rem;
+  image-rendering: pixelated;
+}
+
+@media (min-width: 40rem) {
+  .prose {
+    display: flow-root;
+  }
+
+  .prose .post-art-float {
+    float: right;
+    width: 42%;
+    max-width: none;
+    margin: 0.35rem 0 1rem 1.75rem;
+  }
 }
 
 .prose > :first-child {
