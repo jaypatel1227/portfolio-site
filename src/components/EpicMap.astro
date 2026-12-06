@@ -4,6 +4,7 @@ import atlas from "../data/epicMap.json";
 const images = ["/epic-campus-map.png", "/epic-campus-map-mobile.png"];
 const [wide, portrait] = atlas.maps;
 const facts = new Map(Object.entries(atlas.facts));
+const sources = [...facts.entries()].sort(([a], [b]) => a.localeCompare(b));
 ---
 
 <figure class="about-map" aria-label="Explore Epic’s Verona campus">
@@ -46,7 +47,17 @@ const facts = new Map(Object.entries(atlas.facts));
     </div>
   </div>
   <figcaption>
-    <span id="epic-map-hint">hover, focus, or tap a building to explore.</span>
+    <div>
+      <span id="epic-map-hint">hover, focus, or tap a themed building.</span>
+      <details class="theme-sources">
+        <summary>official theme sources</summary>
+        <ul>
+          {sources.map(([name, [, , url]]) => (
+            <li><a href={url}>{name.toLowerCase()}</a></li>
+          ))}
+        </ul>
+      </details>
+    </div>
     <span>
       © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
       · <a href="https://dcimapapps.danecounty.gov/arcgisimg/rest/services/ColorOrtho3Inch2026Web/ImageServer">Dane County imagery</a>
@@ -252,6 +263,19 @@ const facts = new Map(Object.entries(atlas.facts));
     margin-top: 0.25rem;
     font-size: 0.85rem;
     color: var(--color-muted);
+  }
+
+  .theme-sources summary {
+    cursor: pointer;
+  }
+
+  .theme-sources ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.1rem 1rem;
+    margin: 0.35rem 0 0;
+    padding: 0;
+    list-style: none;
   }
 
   @media (width < 768px) {

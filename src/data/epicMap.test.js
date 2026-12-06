@@ -9,11 +9,17 @@ void it("gives each sourced building one footprint in both map orientations", ()
   assert.ok(atlas.maps[0].width > atlas.maps[0].height);
   assert.ok(atlas.maps[1].width < atlas.maps[1].height);
   const names = Object.keys(atlas.facts).sort();
-  assert.ok(names.includes("Deep Space") && names.includes("Endor"));
+  assert.deepEqual(atlas.facts.Oz.slice(0, 2), ["storybook", "the wizard of oz film theme."]);
+  for (const removed of ["Castaway", "Deep Space", "Endor", "Fomalhaut", "Jules Verne"]) {
+    assert.ok(!Object.hasOwn(atlas.facts, removed));
+  }
   for (const map of atlas.maps) {
     assert.deepEqual(map.spots.map(({ name }) => name).sort(), names);
     for (const { name, path } of map.spots) {
-      assert.ok(atlas.facts[name].every(Boolean));
+      const [campus, theme, source] = atlas.facts[name];
+      assert.ok(campus && theme);
+      assert.equal(theme, theme.toLowerCase());
+      assert.match(source, /^https:\/\/(?:www\.epic\.com\/epic\/post\/|media\.epic\.com\/.*\.pdf#page=\d+$)/);
       assert.match(path, /^(M-?\d+,-?\d+( -?\d+,-?\d+){2,}Z)( M-?\d+,-?\d+( -?\d+,-?\d+){2,}Z)*$/);
     }
   }
