@@ -58,24 +58,59 @@ const description =
       </div>
     </dl>
   </section>
-  <div class="about-backdrop" aria-hidden="true"></div>
+  <figure class="about-map">
+    <picture class="about-backdrop">
+      <source
+        media="(max-width: 767px)"
+        srcset="/epic-campus-map-mobile.png"
+        width="1100"
+        height="1600"
+      />
+      <img
+        src="/epic-campus-map.png"
+        width="1920"
+        height="1120"
+        alt="Top-down pixel-art map of Epic’s Verona campus, showing buildings, ponds, and paths."
+      />
+    </picture>
+    <figcaption>
+      © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
+      · <a href="https://dcimapapps.danecounty.gov/arcgisimg/rest/services/ColorOrtho3Inch2026Web/ImageServer">Dane County imagery</a>
+    </figcaption>
+  </figure>
 </Base>
 
 <style>
-  .about-backdrop {
+  .about-map {
     flex: none;
-    aspect-ratio: 1600 / 624;
-    margin-top: 1.75rem;
-    background:
-      linear-gradient(to right, var(--color-paper), transparent 8% 92%, var(--color-paper)),
-      linear-gradient(to bottom, var(--color-paper), transparent 12% 83%, var(--color-paper)),
-      url("/epic-campus-map.png") center / contain no-repeat;
+    margin: 1.75rem 0 0;
+  }
+
+  .about-backdrop {
+    display: block;
+    mask-image:
+      linear-gradient(to right, transparent, black 7% 93%, transparent),
+      linear-gradient(to bottom, transparent, black 9% 91%, transparent);
+    mask-composite: intersect;
+    opacity: 0.85;
+  }
+
+  .about-backdrop img {
+    display: block;
+    width: 100%;
+    height: auto;
     image-rendering: pixelated;
-    opacity: 0.9;
+  }
+
+  .about-map figcaption {
+    margin-top: 0.25rem;
+    text-align: right;
+    font-size: 0.75rem;
+    color: var(--color-muted);
   }
 
   @media (min-width: 64rem) {
-    .about-backdrop {
+    .about-map {
       margin-top: 1rem;
     }
   }
