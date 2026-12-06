@@ -4,11 +4,10 @@ import atlas from "../data/epicMap.json";
 const images = ["/epic-campus-map.png", "/epic-campus-map-mobile.png"];
 const [wide, portrait] = atlas.maps;
 const facts = new Map(Object.entries(atlas.facts));
-const sources = [...facts.entries()].sort(([a], [b]) => a.localeCompare(b));
 ---
 
 <figure class="about-map" aria-label="Explore Epic’s Verona campus">
-  <div class="map-stage" aria-describedby="epic-map-hint">
+  <div class="map-stage">
     <picture class="about-backdrop">
       <source media="(width < 768px)" srcset={images[1]} width={portrait.width * 2} height={portrait.height * 2} />
       <img
@@ -21,7 +20,7 @@ const sources = [...facts.entries()].sort(([a], [b]) => a.localeCompare(b));
     {atlas.maps.map(({ width, height, spots }, view) => (
       <svg class:list={["footprints", { portrait: view === 1 }]} viewBox={`0 0 ${width} ${height}`} aria-label="campus buildings">
         {spots.map(({ name, path }) => {
-          const [campus, fact] = facts.get(name)!;
+          const [campus, label] = facts.get(name)!;
           return (
             <path
               d={path}
@@ -29,12 +28,12 @@ const sources = [...facts.entries()].sort(([a], [b]) => a.localeCompare(b));
               role="button"
               tabindex="0"
               aria-label={name.toLowerCase()}
-              aria-description={`${campus}. ${fact}`}
+              aria-description={label ? `${campus}. ${label}` : campus}
               aria-expanded="false"
               aria-controls="epic-map-card"
               data-name={name.toLowerCase()}
               data-campus={campus}
-              data-fact={fact}
+              data-label={label || undefined}
             />
           );
         })}
@@ -43,25 +42,13 @@ const sources = [...facts.entries()].sort(([a], [b]) => a.localeCompare(b));
     <div id="epic-map-card" class="map-card" hidden>
       <strong data-card-name></strong>
       <span data-card-campus></span>
-      <p data-card-fact></p>
+      <p data-card-label hidden></p>
     </div>
   </div>
   <figcaption>
-    <div>
-      <span id="epic-map-hint">hover, focus, or tap a themed building.</span>
-      <details class="theme-sources">
-        <summary>official theme sources</summary>
-        <ul>
-          {sources.map(([name, [, , url]]) => (
-            <li><a href={url}>{name.toLowerCase()}</a></li>
-          ))}
-        </ul>
-      </details>
-    </div>
-    <span>
-      © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
-      · <a href="https://dcimapapps.danecounty.gov/arcgisimg/rest/services/ColorOrtho3Inch2026Web/ImageServer">Dane County imagery</a>
-    </span>
+    © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
+    {" · "}
+    <a href="https://dcimapapps.danecounty.gov/arcgisimg/rest/services/ColorOrtho3Inch2026Web/ImageServer">Dane County imagery</a>
   </figcaption>
 </figure>
 
@@ -70,9 +57,9 @@ const sources = [...facts.entries()].sort(([a], [b]) => a.localeCompare(b));
   const card = document.querySelector<HTMLElement>("#epic-map-card");
   const cardName = card?.querySelector("[data-card-name]");
   const cardCampus = card?.querySelector("[data-card-campus]");
-  const cardFact = card?.querySelector("[data-card-fact]");
+  const cardLabel = card?.querySelector<HTMLElement>("[data-card-label]");
 
-  if (stage && card && cardName && cardCampus && cardFact) {
+  if (stage && card && cardName && cardCampus && cardLabel) {
     let pinned: SVGPathElement | null = null;
     let hovered: SVGPathElement | null = null;
     let focused: SVGPathElement | null = null;
@@ -96,7 +83,8 @@ const sources = [...facts.entries()].sort(([a], [b]) => a.localeCompare(b));
       active.setAttribute("aria-expanded", "true");
       cardName.textContent = active.dataset.name ?? "";
       cardCampus.textContent = active.dataset.campus ?? "";
-      cardFact.textContent = active.dataset.fact ?? "";
+      cardLabel.textContent = active.dataset.label ?? "";
+      cardLabel.hidden = !active.dataset.label;
       position(active);
     };
 
@@ -256,26 +244,9 @@ const sources = [...facts.entries()].sort(([a], [b]) => a.localeCompare(b));
   }
 
   figcaption {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.2rem 1rem;
     margin-top: 0.25rem;
     font-size: 0.85rem;
     color: var(--color-muted);
-  }
-
-  .theme-sources summary {
-    cursor: pointer;
-  }
-
-  .theme-sources ul {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.1rem 1rem;
-    margin: 0.35rem 0 0;
-    padding: 0;
-    list-style: none;
   }
 
   @media (width < 768px) {
