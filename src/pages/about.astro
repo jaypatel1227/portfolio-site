@@ -70,13 +70,15 @@ const description =
     background:
       linear-gradient(to right, var(--color-paper), transparent 15% 85%, var(--color-paper)),
       linear-gradient(to bottom, var(--color-paper), transparent 27%, var(--color-paper)),
-      url("/cloud-rail-metropolis.png") 66% center / cover no-repeat;
+      url("/epic-campus.png") 66% center / cover no-repeat;
     image-rendering: pixelated;
     opacity: 0.78;
   }
 
   @media (min-width: 64rem) {
     .about-backdrop {
+      flex: none;
+      aspect-ratio: 1600 / 624;
       margin-top: 1rem;
       background-position: center;
     }
