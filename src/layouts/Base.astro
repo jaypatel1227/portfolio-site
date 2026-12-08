@@ -17,6 +17,7 @@ interface Props {
   modifiedTime?: Date | string;
   jsonLd?: Record<string, unknown>[];
   island?: boolean;
+  noindex?: boolean;
 }
 
 const {
@@ -28,6 +29,7 @@ const {
   modifiedTime,
   jsonLd = [],
   island = false,
+  noindex = false,
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, site.url).href;
@@ -61,6 +63,7 @@ const nav = [
     <meta name="theme-color" content={site.themeColor} />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <meta name="author" content={site.author} />
     <link rel="canonical" href={canonical} />
     <link rel="preload" href="/Jay.ttf" as="font" type="font/ttf" crossorigin />
@@ -102,7 +105,7 @@ const nav = [
     }
     {ogType === "article" && <meta property="article:author" content={site.author} />}
 
-    <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    <script type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, "\\u003c")} />
   </head>
   <body class="font-hand min-h-dvh flex flex-col">
     {island && <Island />}
