@@ -1,0 +1,308 @@
+---
+import { getSecret } from "astro:env/server";
+import {
+  createEditorSession, editorCookie, editorCookieOptions, editorSessionSeconds,
+  hasEditorSession, passwordMatches,
+} from "../data/blog-auth";
+import { renderMarkdown, serializePost, validateFrontmatter } from "../data/blog-markdown";
+import {
+  deletePost, getPost, importLegacyPosts, isPostSlug, listPosts, savePost, slugFromTitle,
+} from "../data/blog-store";
+import { groupPostsByYear } from "../data/posts";
+import Base from "../layouts/Base.astro";
+
+export const prerender = false;
+
+const privateHeaders = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
+for (const [name, value] of Object.entries(privateHeaders)) Astro.response.headers.set(name, value);
+const redirect = (location: string) => new Response(null, {
+  status: 303,
+  headers: { ...privateHeaders, Location: location },
+});
+
+const password = getSecret("BLOG_ADMIN_PASSWORD");
+const secret = getSecret("BLOG_SESSION_SECRET");
+const configured = !!password && !!secret;
+const authenticated = configured &&
+  hasEditorSession(Astro.cookies.get(editorCookie)?.value, secret, password);
+const defaultDate = new Date().toISOString().slice(0, 10);
+let error = "";
+let preview: string | undefined;
+let slug = authenticated ? Astro.url.searchParams.get("post") ?? "" : "";
+let fields = {
+  title: "", description: "", pubDate: defaultDate, author: "", human: "", tags: "",
+  imageUrl: "", imageAlt: "", markdown: "",
+};
+
+if (!configured) Astro.response.status = 503;
+if (Astro.request.method === "POST") {
+  if (Astro.request.headers.get("Origin") !== Astro.url.origin) {
+    return new Response("Forbidden", { status: 403, headers: privateHeaders });
+  }
+  if (!configured) return new Response("Editor unavailable", { status: 503, headers: privateHeaders });
+  const form = await Astro.request.formData();
+  const field = (name: string) => {
+    const value = form.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  const action = field("action");
+  if (action === "login" && !authenticated) {
+    if (passwordMatches(field("password"), password)) {
+      Astro.cookies.set(editorCookie, createEditorSession(secret, password), {
+        ...editorCookieOptions, maxAge: editorSessionSeconds,
+      });
+      return redirect("/write");
+    }
+    Astro.response.status = 401;
+    error = "wrong password.";
+  } else if (!authenticated) {
+    return new Response("Sign in first", { status: 401, headers: privateHeaders });
+  } else if (action === "logout") {
+    Astro.cookies.delete(editorCookie, editorCookieOptions);
+    return redirect("/write");
+  } else if (action === "delete") {
+    await importLegacyPosts();
+    await deletePost(field("post"));
+    return redirect("/write");
+  } else if (action === "preview" || action === "save") {
+    slug = field("post");
+    fields = {
+      title: field("title"), description: field("description"), pubDate: field("pubDate"),
+      author: field("author"), human: field("human"), tags: field("tags"),
+      imageUrl: field("imageUrl"), imageAlt: field("imageAlt"), markdown: field("markdown"),
+    };
+    const nextSlug = slug || slugFromTitle(fields.title);
+    if (!isPostSlug(nextSlug)) error = "use a title that makes a valid post url.";
+    if (!fields.markdown.trim()) error = "write something before saving or previewing.";
+    if (fields.markdown.length > 100_000) error = "keep the markdown under 100,000 characters.";
+
+    if (!error) {
+      let frontmatter;
+      try {
+        frontmatter = validateFrontmatter({
+          ...fields,
+          tags: fields.tags.split(","),
+          image: fields.imageUrl || fields.imageAlt
+            ? { url: fields.imageUrl, alt: fields.imageAlt } : undefined,
+          updatedDate: slug ? new Date().toISOString() : undefined,
+        });
+      } catch (err) {
+        error = err instanceof Error ? err.message : "check the post details.";
+      }
+      if (frontmatter && action === "preview") {
+        preview = await renderMarkdown(fields.markdown);
+      } else if (frontmatter) {
+        await importLegacyPosts();
+        if (slug && !await getPost(slug)) {
+          error = "this post no longer exists.";
+        } else if (await savePost(nextSlug, serializePost(frontmatter, fields.markdown), !slug)) {
+          return redirect(`/write?post=${nextSlug}&saved=1`);
+        } else {
+          error = "that post url already exists. try a different title.";
+        }
+      }
+    }
+    if (error) Astro.response.status = 400;
+  } else {
+    return new Response("Unknown action", { status: 400, headers: privateHeaders });
+  }
+}
+
+let posts: Awaited<ReturnType<typeof listPosts>> = [];
+if (authenticated) {
+  await importLegacyPosts();
+  posts = await listPosts();
+  if (Astro.request.method === "GET" && slug) {
+    const post = posts.find((item) => item.slug === slug);
+    if (post) {
+      const data = post.frontmatter;
+      fields = {
+        title: data.title,
+        description: data.description,
+        pubDate: String(data.pubDate),
+        author: data.author ?? "",
+        human: data.human ?? "",
+        tags: data.tags?.join(", ") ?? "",
+        imageUrl: data.image?.url ?? "",
+        imageAlt: data.image?.alt ?? "",
+        markdown: post.markdown,
+      };
+    } else {
+      Astro.response.status = 404;
+      error = "post not found.";
+      slug = "";
+    }
+  }
+}
+
+const saved = authenticated && Astro.request.method === "GET" && Astro.url.searchParams.get("saved") === "1" && slug;
+const years = groupPostsByYear(posts);
+---
+
+<Base title="Write" noindex>
+  <section class="write">
+    <p class="eyebrow">blog editor</p>
+    <h1>write</h1>
+    {error && <p role="alert">{error}</p>}
+    {!configured ? (
+      <p>the editor isn't configured.</p>
+    ) : !authenticated ? (
+      <form method="post" action="/write" class="login">
+        <label>password <input type="password" name="password" autocomplete="current-password" required /></label>
+        <button name="action" value="login">sign in</button>
+      </form>
+    ) : (
+      <>
+        <div class="editor-nav">
+          <a href="/write">new post</a>
+          <form method="post" action="/write">
+            <button name="action" value="logout">sign out</button>
+          </form>
+        </div>
+        <div class="workspace">
+          <nav aria-label="posts">
+            <h2>posts</h2>
+            <ul>
+              {[...years.values()].flat().map((item) => (
+                <li>
+                  <a href={`/write?post=${item.url.slice("/posts/".length)}`}
+                    aria-current={item.url === `/posts/${slug}` ? "page" : undefined}>{item.frontmatter.title}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div>
+            <h2>{slug ? "edit post" : "new post"}</h2>
+            {saved && <p role="status">saved. <a href={`/posts/${slug}`}>view post</a></p>}
+            <form method="post" action="/write" class="post-form">
+              <input type="hidden" name="post" value={slug} />
+              <label>title <input name="title" value={fields.title} maxlength="200" required /></label>
+              <label>description <input name="description" value={fields.description} maxlength="500" required /></label>
+              <div class="field-pair">
+                <label>publish date <input name="pubDate" value={fields.pubDate} placeholder="yyyy-mm-dd" required /></label>
+                <label>human rating
+                  <select name="human">
+                    {["", "low", "medium", "high"].map((rating) => (
+                      <option value={rating} selected={fields.human === rating}>{rating || "none"}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label>tags (comma-separated) <input name="tags" value={fields.tags} /></label>
+              <details open={!!fields.author || !!fields.imageUrl}>
+                <summary>author and share image</summary>
+                <label>author <input name="author" value={fields.author} /></label>
+                <label>image url <input name="imageUrl" value={fields.imageUrl} /></label>
+                <label>image alt text <input name="imageAlt" value={fields.imageAlt} /></label>
+              </details>
+              <label>markdown <textarea name="markdown" rows="12" maxlength="100000" required>{fields.markdown}</textarea></label>
+              <div class="editor-actions">
+                <button name="action" value="preview">preview</button>
+                <button name="action" value="save">{slug ? "save changes" : "publish"}</button>
+              </div>
+            </form>
+            {preview !== undefined && (
+              <section class="preview">
+                <h2>preview</h2>
+                <div class="prose" set:html={preview} />
+              </section>
+            )}
+            {slug && (
+              <form method="post" action="/write" class="delete-form">
+                <input type="hidden" name="post" value={slug} />
+                <button name="action" value="delete">delete post</button>
+              </form>
+            )}
+          </div>
+        </div>
+      </>
+    )}
+  </section>
+</Base>
+
+<script>
+  document.querySelector(".delete-form")?.addEventListener("submit", (event) => {
+    if (!window.confirm("Delete this post?")) event.preventDefault();
+  });
+</script>
+
+<style>
+  .write {
+    width: 100%;
+    max-width: 58rem;
+    margin-inline: auto;
+  }
+
+  h1 {
+    font-size: clamp(3rem, 9vw, 6rem);
+    line-height: 1;
+    margin: 0.2em 0 0.35em;
+  }
+
+  h2 {
+    font-size: 1.5rem;
+    margin-block-end: 0.5rem;
+  }
+
+  [role="alert"], [role="status"] {
+    margin-block: 0.75rem;
+    color: var(--color-accent);
+  }
+
+  .login, .post-form {
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .login { max-width: 22rem; }
+
+  .editor-nav, .editor-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .editor-nav {
+    justify-content: space-between;
+    border-bottom: 1px solid var(--color-line);
+    padding-block-end: 1rem;
+  }
+
+  .workspace {
+    display: grid;
+    gap: 1.5rem;
+    margin-block-start: 1.25rem;
+  }
+
+  @media (min-width: 46rem) {
+    .workspace { grid-template-columns: 12rem minmax(0, 1fr); }
+  }
+
+  nav ul { display: grid; gap: 0.4rem; }
+  nav a[aria-current] { color: var(--color-accent); }
+  label { display: grid; gap: 0.25rem; }
+
+  .field-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.85rem;
+  }
+
+  input:not([type="hidden"]), textarea, select, button {
+    border: 1px solid var(--color-line);
+    border-radius: 0.25rem;
+    padding: 0.45rem 0.6rem;
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  input, textarea { font-family: ui-monospace, monospace; text-transform: none; }
+  textarea { resize: vertical; }
+  button { color: var(--color-accent); cursor: pointer; justify-self: start; }
+  button:hover { border-color: var(--color-accent); }
+  summary { cursor: pointer; }
+  details label { margin-block-start: 0.5rem; }
+  .preview, .delete-form { margin-block-start: 1.25rem; }
+  .preview { border-top: 1px solid var(--color-line); padding-block-start: 0.75rem; }
+</style>

@@ -1,0 +1,22 @@
+---
+import { cacheBlogResponse, getPost } from "../../data/blog-store";
+import { renderMarkdown } from "../../data/blog-markdown";
+import Base from "../../layouts/Base.astro";
+import Post from "../../layouts/Post.astro";
+
+export const prerender = false;
+
+const post = await getPost(Astro.params.slug ?? "");
+if (post) {
+  cacheBlogResponse(Astro.response.headers);
+} else {
+  Astro.response.status = 404;
+  Astro.response.headers.set("Cache-Control", "no-store");
+}
+---
+
+{
+  post
+    ? <Post frontmatter={post.frontmatter}><Fragment set:html={await renderMarkdown(post.markdown)} /></Post>
+    : <Base title="Post not found" noindex><h1>post not found</h1><a href="/blog">back to the blog</a></Base>
+}
