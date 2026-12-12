@@ -28,12 +28,12 @@ export function* bakeLayers(m: VoxelModel, palette: readonly string[], { topTint
     (byHeight[f.h] ??= []).push(f); area += f.w * f.h; widest = Math.max(widest, f.w);
   });
 
-  // Tallest shelves first; nearest filtering without mipmaps needs no gutters.
-  const width = Math.max(widest, Math.ceil(Math.sqrt(area)));
+  // Extruded gutters protect small faces from sampling empty atlas texels.
+  const width = area ? Math.max(widest + 2, Math.ceil(Math.sqrt(area))) : 1;
   let x = 0, y = 0, row = 0;
   function place(f: Face) {
-    if (x + f.w > width) { x = 0; y += row; row = 0; }
-    x += f.w; row = Math.max(row, f.h);
+    if (x + f.w + 2 > width) { x = 0; y += row; row = 0; }
+    x += f.w + 2; row = Math.max(row, f.h + 2);
   }
   const faces: Face[] = [];
   for (let h = byHeight.length - 1; h > 0; h--) {
@@ -59,7 +59,7 @@ export function* bakeLayers(m: VoxelModel, palette: readonly string[], { topTint
     if (n % 128 === 0) yield;
     const f = faces[n], u = (f.d + 1) % 3, v = (f.d + 2) % 3;
     place(f);
-    const left = x - f.w, side = f.d * 2 + Number(f.sign > 0);
+    const left = x - f.w - 1, top = y + 1, side = f.d * 2 + Number(f.sign > 0);
     const ox = f.d === 0 ? f.sign : 0, oz = f.d === 2 ? f.sign : 0;
     const checkOverhang = f.d !== 1;
     for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) {
@@ -84,11 +84,19 @@ export function* bakeLayers(m: VoxelModel, palette: readonly string[], { topTint
         colors[key] = shade.getHex() + 1;
       }
       const c = colors[key] - 1;
-      const k = ((y + j) * width + left + i) * 4;
+      const k = ((top + j) * width + left + i) * 4;
       pixels[k] = c >> 16; pixels[k + 1] = c >> 8; pixels[k + 2] = c; pixels[k + 3] = 255;
     }
+    for (let j = 0; j < f.h; j++) {
+      const start = ((top + j) * width + left) * 4, end = start + f.w * 4;
+      pixels.copyWithin(start - 4, start, start + 4);
+      pixels.copyWithin(end, end - 4, end);
+    }
+    const start = (top * width + left - 1) * 4, end = start + (f.w + 2) * 4;
+    pixels.copyWithin(start - width * 4, start, end);
+    pixels.copyWithin(start + f.h * width * 4, start + (f.h - 1) * width * 4, end + (f.h - 1) * width * 4);
     mesh.quad(f);
-    uv.push(left / width, y / height, x / width, y / height, x / width, (y + f.h) / height, left / width, (y + f.h) / height);
+    uv.push(left / width, top / height, (x - 1) / width, top / height, (x - 1) / width, (top + f.h) / height, left / width, (top + f.h) / height);
   }
   yield;
   const texture = new THREE.DataTexture(pixels, width, height);

@@ -90,6 +90,18 @@ void describe("surface atlas baking", () => {
     }
   });
 
+  void it("keeps face boundaries opaque when floating-point UVs drift across atlas edges", () => {
+    const m = model(5, 4, 7);
+    fill(m, (x, y, z) => x === 1 && y !== 1 || y === 3 && z === -2 ? 0 : 1 + (2*x + 3*y + z + 12) % 13);
+    const { geometry, material } = bakeStack(m, PALETTE);
+    const { width, height, data } = material.map.image;
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) for (const dx of [-0.01, 0.01]) for (const dy of [-0.01, 0.01]) {
+      const x = Math.floor(uv.getX(i) * width + dx), y = Math.floor(uv.getY(i) * height + dy);
+      assert.equal(data[(y * width + x) * 4 + 3], 255, `Unpainted texel beside UV ${i}`);
+    }
+  });
+
   void it("handles empty geometry and rejects invalid colors and tint", () => {
     const m = model(1, 1, 1), baked = bakeStack(m, PALETTE);
     assert.equal(baked.geometry.index.count, 0);

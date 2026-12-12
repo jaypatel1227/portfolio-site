@@ -6,7 +6,7 @@ import { DETAIL } from "../config";
 import * as THREE from "three";
 import { detailLayers, type DetailKind } from "../voxel/detail";
 import { type Obstacle, type Point } from "../math";
-import { PALETTE } from "../models/palette";
+import { LANDSCAPE_PALETTE } from "../models/palette";
 import { buildSmallProps } from "./props";
 import { bakeLayers } from "../voxel/bake";
 import { type VoxelModel } from "../voxel/grid";
@@ -18,7 +18,7 @@ type Built<T> = T extends Generator<void, infer R> ? R : never;
 
 function* buildLod(source: Source, seed: number) {
   const detailed = yield* detailLayers(source.base, seed, source.kind);
-  const baked = yield* bakeLayers(detailed, PALETTE);
+  const baked = yield* bakeLayers(detailed, LANDSCAPE_PALETTE);
   yield;
   normalizeLodGeometry(baked.geometry, 2);
   yield;
