@@ -87,7 +87,7 @@ export function createRuntime(canvas: HTMLCanvasElement, bridge: Bridge, signal:
       smoothForward = smoothStrafe = bobBlend = turnBank = 0;
       view.reset(); actor.reset(); displayFacing = actor.facing; setPhase("rest");
     },
-    run(visible: boolean) { renderer.setRunning(enabled && visible, frame); },
+    run(visible: boolean) { renderer.setRunning(enabled && visible, frame, () => phase === "rest" ? 30 : 60); },
     resize(w: number, h: number, rest: RestFrame) {
       width = w; height = h; renderer.resize(w, h); view.resize(rest);
       if (!enabled) draw(STILL_TIME, 0, 0);

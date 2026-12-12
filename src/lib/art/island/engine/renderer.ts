@@ -1,17 +1,19 @@
 import * as THREE from "three";
-import { MAX_FRAME_DELTA } from "../config";
+import { createFrameClock } from "./timing";
 
 export function createRenderer(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   let pixelSize = 3, width = 1, height = 1;
-  let raf = 0, last = 0, running = false;
+  let raf = 0, running = false;
+  const clock = createFrameClock();
   let update: (now: number, dt: number) => void = () => {};
+  let frameRate = () => 60;
   function frame(now: number): void {
     raf = 0;
-    const dt = Math.min(MAX_FRAME_DELTA, Math.max(0, (now - last) / 1000)); last = now;
-    update(now, dt);
+    const dt = clock.tick(now, frameRate());
+    if (dt !== null) update(now, dt);
     if (running) raf = requestAnimationFrame(frame);
   }
   return {
@@ -21,9 +23,9 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     resize(w: number, h: number) {
       width = w; height = h;
     },
-    setRunning(next: boolean, callback: typeof update) {
-      running = next; update = callback;
-      if (running && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+    setRunning(next: boolean, callback: typeof update, fps = () => 60) {
+      running = next; update = callback; frameRate = fps;
+      if (running && !raf) { clock.reset(performance.now()); raf = requestAnimationFrame(frame); }
       else if (!running && raf) { cancelAnimationFrame(raf); raf = 0; }
     },
     render(scene: THREE.Scene, camera: THREE.Camera, pixels: number) {

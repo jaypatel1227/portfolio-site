@@ -7,9 +7,15 @@ const facts = new Map(Object.entries(atlas.facts));
 ---
 
 <figure class="about-map" aria-label="Explore Epic’s Verona campus">
+  <div class="map-heading">
+    <span>epic’s verona campus</span>
+    <span>select a building ↗</span>
+  </div>
   <div class="map-stage">
     <picture class="about-backdrop">
+      <source media="(width < 768px)" type="image/webp" srcset="/epic-campus-map-mobile.webp" width={portrait.width * 2} height={portrait.height * 2} />
       <source media="(width < 768px)" srcset={images[1]} width={portrait.width * 2} height={portrait.height * 2} />
+      <source type="image/webp" srcset="/epic-campus-map.webp" width={wide.width * 2} height={wide.height * 2} />
       <img
         src={images[0]}
         width={wide.width * 2}
@@ -165,15 +171,26 @@ const facts = new Map(Object.entries(atlas.facts));
 
   .map-stage {
     position: relative;
+    border: 1px solid var(--color-line);
+    border-radius: 0.4rem;
+    isolation: isolate;
+  }
+
+  .map-heading {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.7rem;
+    color: var(--color-muted);
+    font: 0.6rem/1.5 var(--font-label);
+    letter-spacing: 0.04em;
   }
 
   .about-backdrop {
     display: block;
-    mask-image:
-      linear-gradient(to right, transparent, black 7% 93%, transparent),
-      linear-gradient(to bottom, transparent, black 9% 91%, transparent);
-    mask-composite: intersect;
-    opacity: 0.9;
+    overflow: hidden;
+    border-radius: inherit;
   }
 
   .about-backdrop img {
@@ -244,8 +261,8 @@ const facts = new Map(Object.entries(atlas.facts));
   }
 
   figcaption {
-    margin-top: 0.25rem;
-    font-size: 0.85rem;
+    margin-top: 0.7rem;
+    font: 0.55rem/1.7 var(--font-label);
     color: var(--color-muted);
   }
 
