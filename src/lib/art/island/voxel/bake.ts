@@ -52,7 +52,7 @@ export function* bakeLayers(m: VoxelModel, palette: readonly string[], { topTint
   const inks = palette.map(color => new THREE.Color(color));
   // Cache only combinations present on the shell; zero means not painted yet.
   const colors = new Uint32Array(m.height * inks.length * 12);
-  const mesh = surfaceMesh(m), uv: number[] = [], p = [0, 0, 0];
+  const mesh = surfaceMesh(m, faces.length), uv = new Float32Array(faces.length * 8), p = [0, 0, 0];
   const mw = m.width, mh = m.height, md = m.depth, cells = m.cells;
   const strideX = 1, strideY = mw * md, strideZ = mw;
   for (let n = 0; n < faces.length; n++) {
@@ -96,13 +96,17 @@ export function* bakeLayers(m: VoxelModel, palette: readonly string[], { topTint
     pixels.copyWithin(start - width * 4, start, end);
     pixels.copyWithin(start + f.h * width * 4, start + (f.h - 1) * width * 4, end + (f.h - 1) * width * 4);
     mesh.quad(f);
-    uv.push(left / width, top / height, (x - 1) / width, top / height, (x - 1) / width, (top + f.h) / height, left / width, (top + f.h) / height);
+    const at = n * 8;
+    uv[at] = uv[at + 6] = left / width;
+    uv[at + 1] = uv[at + 3] = top / height;
+    uv[at + 2] = uv[at + 4] = (x - 1) / width;
+    uv[at + 5] = uv[at + 7] = (top + f.h) / height;
   }
   yield;
   const texture = new THREE.DataTexture(pixels, width, height);
   pixelFilters(texture); texture.needsUpdate = true;
   const geometry = mesh.finish();
   yield;
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   return { geometry, material: new THREE.MeshBasicMaterial({ map: texture }) };
 }

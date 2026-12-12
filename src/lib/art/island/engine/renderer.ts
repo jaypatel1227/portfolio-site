@@ -8,7 +8,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   renderer.setPixelRatio(1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   let pixelSize = 3, width = 1, height = 1;
-  let raf = 0, running = false;
+  let raf = 0, running = false, prepared = false;
   const clock = createFrameClock();
   let update: (now: number, dt: number) => void = () => {};
   let frameRate = () => 60;
@@ -34,6 +34,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       pixelSize = pixels;
       const w = Math.ceil(width / pixels), h = Math.ceil(height / pixels);
       if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
+      if (!prepared) {
+        // Queue visible programs together after animation/reveal setup, without
+        // compiling hidden close-view effects or pre-update material variants.
+        scene.traverseVisible((object) => {
+          if ("material" in object) renderer.compile(object, camera, scene);
+        });
+        prepared = true;
+      }
       renderer.render(scene, camera);
     },
     dispose() {
