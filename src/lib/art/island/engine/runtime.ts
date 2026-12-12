@@ -14,7 +14,7 @@ export function createRuntime(canvas: HTMLCanvasElement, bridge: Bridge, signal:
   view.camera.add(world.sky); world.scene.add(view.camera);
   const actor = createPlayer(HOME, world.obstacles), player = actor.position;
   let enabled = false, phase: Phase = "rest", width = innerWidth, height = innerHeight, pixels = 3;
-  let returning = false, settling = 0;
+  let returning = false, settling = 0, drawn = false;
   let smoothForward = 0, smoothStrafe = 0, displayFacing = Math.PI, bobBlend = 0, turnBank = 0;
   const setPhase = (next: Phase): void => { phase = next; bridge.phase(next); };
   const input = bindInput(canvas, {
@@ -45,6 +45,7 @@ export function createRuntime(canvas: HTMLCanvasElement, bridge: Bridge, signal:
     bridge.note(enabled && !returning && Math.hypot(player.x - NOTE.x, player.z - NOTE.z) < PLAYER.noteDistance);
     pixels = pixelScale(vertical, width, pixels);
     renderer.render(world.scene, view.camera, pixels);
+    drawn = true;
   }
   function frame(now: number, dt: number): void {
     let motion = 0;
@@ -84,13 +85,15 @@ export function createRuntime(canvas: HTMLCanvasElement, bridge: Bridge, signal:
   return {
     reset(active: boolean) {
       enabled = active; input.clear(); returning = false; settling = 0;
+      drawn = false;
       smoothForward = smoothStrafe = bobBlend = turnBank = 0;
       view.reset(); actor.reset(); displayFacing = actor.facing; setPhase("rest");
     },
     run(visible: boolean) { renderer.setRunning(enabled && visible, frame, () => phase === "rest" ? 30 : 60); },
     resize(w: number, h: number, rest: RestFrame) {
       width = w; height = h; renderer.resize(w, h); view.resize(rest);
-      if (!enabled) draw(STILL_TIME, 0, 0);
+      // Submit the initial frame now, not after the resting 30 fps timer.
+      if (!enabled || !drawn) draw(enabled ? performance.now() / 1000 : STILL_TIME, 0, 0);
     },
     dispose() { renderer.dispose(); world.dispose(); },
     debug: {

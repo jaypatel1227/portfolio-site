@@ -133,9 +133,11 @@ const nav = [
             </a>
           ))
         }
-        <a href={`mailto:${site.email}`}>{site.email}</a>
-        <a href="/rss.xml">rss</a>
-        <a href="/humans.txt">humans</a>
+        <a class="footer-email" href={`mailto:${site.email}`}>{site.email}</a>
+        <span class="footer-utilities">
+          <a href="/rss.xml">rss</a>
+          <a href="/humans.txt">humans</a>
+        </span>
       </p>
       <p class="footer-copy">
         © {year} {site.name.toLowerCase()}. {site.copyright.toLowerCase()}.

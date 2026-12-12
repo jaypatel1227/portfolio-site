@@ -125,8 +125,12 @@ import { islandNote } from "../../data/site";
     transition-delay: var(--vapor-delay);
   }
 
-  .home .home-intro a { text-decoration: none; }
-  .home-intro a .vapor-word { text-decoration: underline; text-underline-offset: 0.18em; }
+  .home-intro a {
+    display: inline-block;
+    white-space: nowrap;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
 
   body:is([data-island="engaged"], [data-island="away"]) .vapor-word {
     opacity: 0;

@@ -258,6 +258,23 @@ a:hover {
   margin: 0;
 }
 
+.footer-utilities {
+  display: inline-flex;
+  gap: 0.95rem;
+}
+
+@media (max-width: 30rem) {
+  .footer-links {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    justify-content: start;
+  }
+
+  .footer-email {
+    grid-column: span 2;
+  }
+}
+
 @media (min-width: 64rem) {
   .site-footer {
     display: flex;
