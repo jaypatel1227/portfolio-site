@@ -157,12 +157,11 @@ import { islandNote } from "../../data/site";
     pointer-events: auto;
   }
 
-  /* A short viewport can put bright scenery behind the navigation. */
+  /* Keep short-screen navigation with the wordmark, clear of the scene. */
   @media (max-height: 32rem) and (min-width: 40rem) {
-    body:has(.island) .site-header nav {
-      background: #10151c;
-      box-shadow: 0 0 0 0.65rem #10151c;
-      border-radius: 0.15rem;
+    body:has(.island) .site-header {
+      justify-content: flex-start;
+      gap: 2rem;
     }
   }
 
