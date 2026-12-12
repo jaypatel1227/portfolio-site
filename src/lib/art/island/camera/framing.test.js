@@ -55,3 +55,15 @@ void it("keeps the island inside short landscape viewports even when the hero an
     assert.ok(frame.centerX + horizontalRadius <= 1);
   }
 });
+
+void it("keeps the complete landscape overview above the footer as the page scrolls", () => {
+  for (const [width, height, right, header, footer, scroll] of [[568, 320, 265, 66, 351, 119], [667, 375, 310, 66, 383, 100], [844, 390, 390, 66, 383, 80]]) {
+    for (const offset of [0, scroll / 2, scroll]) {
+      const frame = restFraming(width, height, { right, bottom: 315 - offset }, header - offset, footer - offset);
+      const radius = 19 * height / frame.vertical;
+      assert.equal(frame.side, true);
+      assert.ok(frame.centerY * height - radius >= 24 - 1e-8);
+      assert.ok(frame.centerY * height + radius <= Math.min(height, footer - offset) - 24 + 1e-8);
+    }
+  }
+});

@@ -31,6 +31,11 @@ function mountIsland(canvas: HTMLCanvasElement, note: HTMLElement | null): () =>
   const wide = matchMedia(WALK_MEDIA), reduced = matchMedia(REDUCED_MEDIA);
   let vaporReady = false;
   const resize = (): void => runtime.resize(innerWidth, innerHeight, measureRestFrame(hero, innerWidth, innerHeight));
+  let scrollFrame = 0;
+  const reframeScroll = (): void => {
+    if (innerWidth < 560 || innerHeight > 512 || scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; resize(); });
+  };
   const syncLoop = (): void => runtime.run(!document.hidden);
   function sync(): void {
     const enabled = wide.matches && !reduced.matches;
@@ -39,6 +44,7 @@ function mountIsland(canvas: HTMLCanvasElement, note: HTMLElement | null): () =>
     runtime.reset(enabled); resize(); syncLoop();
   }
   window.addEventListener("resize", resize, { signal });
+  window.addEventListener("scroll", reframeScroll, { signal, passive: true });
   document.addEventListener("visibilitychange", syncLoop, { signal });
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault(); runtime.reset(false); syncLoop(); canvas.style.opacity = "0";
@@ -49,5 +55,5 @@ function mountIsland(canvas: HTMLCanvasElement, note: HTMLElement | null): () =>
   if (hero) observer.observe(hero);
   if (import.meta.env.DEV) (window as unknown as { __island: unknown }).__island = runtime.debug;
   sync();
-  return () => { events.abort(); observer.disconnect(); runtime.dispose(); if (hero) hero.inert = false; delete document.body.dataset.island; };
+  return () => { events.abort(); cancelAnimationFrame(scrollFrame); observer.disconnect(); runtime.dispose(); if (hero) hero.inert = false; delete document.body.dataset.island; };
 }

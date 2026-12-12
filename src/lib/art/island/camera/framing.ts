@@ -26,7 +26,7 @@ export function restFraming(width: number, height: number, hero: HeroBounds, hea
     const narrow = narrowFraming(width, height, hero.bottom, footerTop);
     return { vertical: narrow.vertical, centerX: needsFallback(height, hero.bottom, footerTop) ? FALLBACK_CENTER_X : 0.5, centerY: narrow.center, side };
   }
-  const top = headerBottom + 24, bottom = Math.min(height, footerTop) - 24;
+  const top = Math.max(24, headerBottom + 24), bottom = Math.min(height, footerTop) - 24;
   return {
     vertical: Math.max(50 * height / Math.max(1, right - left), 38 * height / Math.max(1, bottom - top)),
     centerX: (left + right) / (2 * width),
