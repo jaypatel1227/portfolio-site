@@ -21,7 +21,7 @@ export interface HeroBounds { right: number; bottom: number }
 
 export function restFraming(width: number, height: number, hero: HeroBounds, headerBottom: number, footerTop: number) {
   const left = hero.right + 32, right = width - 24;
-  const side = width >= 700 && right - left >= width * 0.28;
+  const side = width >= 560 && right - left >= width * 0.28;
   if (!side) {
     const narrow = narrowFraming(width, height, hero.bottom, footerTop);
     return { vertical: narrow.vertical, centerX: needsFallback(height, hero.bottom, footerTop) ? FALLBACK_CENTER_X : 0.5, centerY: narrow.center, side };

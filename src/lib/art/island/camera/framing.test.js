@@ -15,7 +15,7 @@ void it("fits the clearing between the hero and footer on phones and narrow tabl
 });
 
 void it("fits the entire island to the right of measured text on desktops, foldables and landscape phones", () => {
-  for (const [width, height, right, bottom, footer] of [[1440, 900, 640, 570, 794], [1024, 768, 480, 530, 635], [884, 1104, 420, 340, 970], [1104, 884, 500, 500, 750], [844, 390, 390, 320, 500]]) {
+  for (const [width, height, right, bottom, footer] of [[1440, 900, 640, 570, 794], [1024, 768, 480, 530, 635], [884, 1104, 420, 340, 970], [1104, 884, 500, 500, 750], [844, 390, 390, 320, 500], [667, 375, 310, 350, 420], [568, 320, 265, 365, 440]]) {
     const frame = restFraming(width, height, { right, bottom }, 74, footer);
     assert.equal(frame.side, true);
     const scale = height / frame.vertical;

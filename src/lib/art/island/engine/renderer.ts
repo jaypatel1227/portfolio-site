@@ -3,6 +3,8 @@ import { createFrameClock } from "./timing";
 
 export function createRenderer(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" });
+  // Shader log queries force a driver round trip on each program's first use.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setPixelRatio(1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   let pixelSize = 3, width = 1, height = 1;

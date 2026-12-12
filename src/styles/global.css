@@ -178,11 +178,20 @@ a:hover {
 
 .site-header nav a {
   font-family: var(--font-label);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   letter-spacing: 0.03em;
   line-height: 1.15;
   text-decoration: none;
   position: relative;
+}
+
+.site-header nav a::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max(100%, 2.75rem);
+  height: 2.75rem;
+  transform: translate(-50%, -50%);
 }
 
 .site-header nav a::after {
@@ -242,7 +251,7 @@ a:hover {
   padding-block: 2rem 2.5rem;
   border-top: 1px solid var(--color-line);
   font-family: var(--font-label);
-  font-size: 0.6rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.01em;
   color: var(--color-muted);
 }
@@ -631,6 +640,10 @@ h1 {
 
 .name-dot {
   color: var(--color-accent);
+}
+
+.home-location {
+  white-space: nowrap;
 }
 
 .home p a:hover,

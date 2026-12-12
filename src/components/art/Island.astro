@@ -107,7 +107,7 @@ import { islandNote } from "../../data/site";
   body:has(.island) :is(.site-header, .site-footer, .site-main) { position: relative; z-index: 1; }
   /* Copy is readable immediately; only exploration transitions animate it. */
 
-  @media (min-width: 700px) {
+  @media (min-width: 700px), (min-width: 35rem) and (orientation: landscape) {
     body:has(.island) .home-intro { max-width: min(44vw, 38rem); }
   }
 
@@ -158,10 +158,23 @@ import { islandNote } from "../../data/site";
   }
 
   /* Keep short-screen navigation with the wordmark, clear of the scene. */
-  @media (max-height: 32rem) and (min-width: 40rem) {
+  @media (max-height: 32rem) and (min-width: 35rem) {
     body:has(.island) .site-header {
       justify-content: flex-start;
       gap: 2rem;
+      padding-block: 1.1rem 0.9rem;
+    }
+
+    body:has(.island) .site-main {
+      padding-block: 0 1.5rem;
+    }
+
+    body:has(.island) .home {
+      padding-block: 1rem;
+    }
+
+    body:has(.island) .site-footer {
+      padding-block: 1.25rem;
     }
   }
 

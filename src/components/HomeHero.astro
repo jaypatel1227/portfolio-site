@@ -8,7 +8,7 @@ import { site, xSocial } from "../data/site";
     <h1>jay pa<span class="name-dot" aria-hidden="true">.</span>tel</h1>
     <p class="lede">{site.jobTitle.toLowerCase()}</p>
     <p>
-      i work at <a href={site.employer.url} rel="noopener noreferrer">{site.employer.name.toLowerCase()}</a> in {site.location.city.toLowerCase()} / {site.location.region.toLowerCase()}.
+      i work at <a href={site.employer.url} rel="noopener noreferrer">{site.employer.name.toLowerCase()}</a> in <span class="home-location">{site.location.city.toLowerCase()} / {site.location.region.toLowerCase()}.</span>
     </p>
     <p>
       {site.availability}
