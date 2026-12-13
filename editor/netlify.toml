@@ -1,0 +1,3 @@
+[build]
+  command = "(cd .. && bun install --frozen-lockfile && bun run build:editor)"
+  publish = "dist"

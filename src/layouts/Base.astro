@@ -102,7 +102,7 @@ const nav = [
     }
     {ogType === "article" && <meta property="article:author" content={site.author} />}
 
-    <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    <script type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, "\\u003c")} />
   </head>
   <body class="font-hand min-h-dvh flex flex-col">
     {island && <Island />}

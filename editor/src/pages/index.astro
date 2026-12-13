@@ -1,0 +1,328 @@
+---
+import "../../../src/styles/global.css";
+import { site } from "../../../src/data/site";
+import { validateFrontmatter, serializePost } from "../../../src/data/blog-markdown";
+import { isPostSlug } from "../../../src/data/blog-store";
+import { editorSecrets, isSignedIn, loginAttemptKey, reserveLoginAttempt, clearLoginAttempts } from "../access";
+import { editorCookie, editorCookieOptions, editorSessionSeconds, createEditorSession, passwordMatches } from "../auth";
+import {
+  publishingStore, editorPost, listEditorPosts, importLegacyPosts,
+  removePublication, saveDraft, publishDraft, slugFromTitle,
+} from "../publishing";
+
+const credentials = editorSecrets();
+const signedIn = isSignedIn(Astro.cookies, credentials);
+const redirect = (path: string) => new Response(null, { status: 303, headers: { Location: path } });
+const postLink = (slug: string) => `/?post=${encodeURIComponent(slug)}`;
+const publicOrigin = import.meta.env.DEV ? "http://127.0.0.1:4321" : site.url;
+const notify = Astro.url.searchParams.get("status");
+const announcements = new Map([
+  ["draft", "draft saved."], ["published", "post published."],
+  ["unpublished", "post unpublished. the draft is still here."], ["deleted", "post deleted."],
+]);
+let notice = notify ? announcements.get(notify) : undefined;
+let error = "";
+let slug = signedIn ? Astro.url.searchParams.get("post") ?? "" : "";
+const emptyFields = {
+  title: "", description: "", pubDate: new Date().toISOString().slice(0, 10),
+  tags: "", human: "", author: "", imageUrl: "", imageAlt: "", markdown: "",
+};
+let fields = emptyFields;
+let selected: Awaited<ReturnType<typeof editorPost>> = null;
+let entries: Awaited<ReturnType<typeof listEditorPosts>> = [];
+
+if (!credentials) Astro.response.status = 503;
+if (Astro.request.method === "POST") {
+  if (!credentials) return new Response("Editor unavailable", { status: 503 });
+  const form = await Astro.request.formData();
+  const field = (name: string) => {
+    const value = form.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  const action = field("action");
+  if (!signedIn) {
+    if (action !== "login") return new Response("Sign in first", { status: 401 });
+    const key = loginAttemptKey(credentials.secret, Astro.clientAddress);
+    const wait = await reserveLoginAttempt(key);
+    if (wait > 0) {
+      Astro.response.status = 429;
+      Astro.response.headers.set("Retry-After", String(wait));
+      error = "too many attempts. try again later.";
+    } else if (passwordMatches(field("password"), credentials.password)) {
+      await clearLoginAttempts(key);
+      Astro.cookies.set(editorCookie, createEditorSession(credentials.secret, credentials.password), {
+        ...editorCookieOptions, maxAge: editorSessionSeconds,
+      });
+      return redirect("/");
+    } else {
+      Astro.response.status = 401;
+      error = "wrong password.";
+    }
+  } else if (action === "logout") {
+    Astro.cookies.delete(editorCookie, editorCookieOptions);
+    return redirect("/");
+  } else {
+    const store = publishingStore();
+    if (action === "import") {
+      const count = await importLegacyPosts(store);
+      return redirect(`/?imported=${count}`);
+    }
+    slug = field("post");
+    if (slug && !isPostSlug(slug)) return new Response("Invalid post", { status: 400 });
+    selected = slug ? await editorPost(store, slug) : null;
+    if (slug && !selected) return new Response("Post not found", { status: 404 });
+    if ((action === "delete" || action === "unpublish") && selected) {
+      const keepDraft = action === "unpublish";
+      await removePublication(store, slug, keepDraft);
+      return redirect(keepDraft ? `${postLink(slug)}&status=unpublished` : "/?status=deleted");
+    }
+    if (action !== "draft" && action !== "publish") return new Response("Unknown action", { status: 400 });
+    fields = {
+      title: field("title"), description: field("description"), pubDate: field("pubDate"),
+      author: field("author"), human: field("human"), tags: field("tags"),
+      imageUrl: field("imageUrl"), imageAlt: field("imageAlt"), markdown: field("markdown"),
+    };
+    const nextSlug = slug || slugFromTitle(fields.title);
+    if (!isPostSlug(nextSlug)) error = "use a title that makes a valid post url.";
+    else if (fields.markdown.length > 100_000) error = "keep the markdown under 100,000 characters.";
+    else if (action === "publish" && !fields.markdown.trim()) error = "write something before publishing.";
+    if (!error && !slug && await editorPost(store, nextSlug)) error = "that post url already exists. try a different title.";
+    if (!error) {
+      let frontmatter;
+      try {
+        frontmatter = validateFrontmatter({
+          ...fields,
+          tags: fields.tags.split(","),
+          image: fields.imageUrl || fields.imageAlt ? { url: fields.imageUrl, alt: fields.imageAlt } : undefined,
+          updatedDate: selected?.isPublished ? new Date().toISOString() : selected?.frontmatter.updatedDate,
+        });
+      } catch (err) {
+        error = err instanceof Error ? err.message : "check the post details.";
+      }
+      if (frontmatter) {
+        const source = serializePost(frontmatter, fields.markdown);
+        if (await saveDraft(store, nextSlug, source, !slug)) {
+          if (action === "publish") await publishDraft(store, nextSlug, source);
+          return redirect(`${postLink(nextSlug)}&status=${action === "publish" ? "published" : "draft"}`);
+        }
+        error = "that post url already exists. try a different title.";
+      }
+    }
+    Astro.response.status = 400;
+  }
+}
+
+if (signedIn) {
+  entries = await listEditorPosts(publishingStore());
+  entries.sort((a, b) => Date.parse(String(b.frontmatter.pubDate)) - Date.parse(String(a.frontmatter.pubDate))
+    || b.slug.localeCompare(a.slug, "en", { numeric: true }));
+  if (Astro.request.method === "GET" && slug) {
+    selected = entries.find((post) => post.slug === slug) ?? null;
+    if (selected) {
+      const data = selected.frontmatter;
+      fields = {
+        title: data.title, description: data.description, pubDate: String(data.pubDate),
+        author: data.author ?? "", human: data.human ?? "", tags: data.tags?.join(", ") ?? "",
+        imageUrl: data.image?.url ?? "", imageAlt: data.image?.alt ?? "", markdown: selected.markdown,
+      };
+    } else {
+      Astro.response.status = 404;
+      error = "post not found.";
+      slug = "";
+    }
+  }
+  const imported = Astro.url.searchParams.get("imported");
+  if (imported && /^\d+$/.test(imported)) notice = imported === "0" ? "no posts to import." : `imported ${imported} posts.`;
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="same-origin" />
+    <title>write · jaypa.tel</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="wordmark" href="/">jaypa.tel</a>
+      <a href={publicOrigin}>view site</a>
+    </header>
+    <main class="site-main">
+      <section class="editor">
+        <p class="eyebrow">private blog editor</p>
+        <h1>write</h1>
+        {error && <p class="notice" role="alert">{error}</p>}
+        {notice && <p class="notice" role="status">{notice}</p>}
+        {!credentials ? (
+          <p>the editor isn't configured.</p>
+        ) : !signedIn ? (
+          <form method="post" class="login">
+            <label>password <input type="password" name="password" autocomplete="current-password" required /></label>
+            <button name="action" value="login">sign in</button>
+          </form>
+        ) : (
+          <>
+            <div class="toolbar">
+              <a href="/">new post</a>
+              <form method="post">
+                <button name="action" value="import">import existing posts</button>
+                <button name="action" value="logout">sign out</button>
+              </form>
+            </div>
+            <div class="workspace">
+              <nav aria-label="posts">
+                <h2>posts</h2>
+                <ul>
+                  {entries.map((entry) => (
+                    <li>
+                      <a href={postLink(entry.slug)} aria-current={entry.slug === slug ? "page" : undefined}>{entry.frontmatter.title}</a>
+                      <small>{entry.isPublished ? entry.hasDraft ? "live + draft" : "live" : "draft"}</small>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+              <div>
+                <div class="toolbar editing">
+                  <h2>{slug ? "edit post" : "new post"}</h2>
+                  {selected?.isPublished && <a href={publicOrigin + selected.url}>view live post</a>}
+                </div>
+                <form class="post-form" method="post">
+                  <input type="hidden" name="post" value={slug} />
+                  <label>title <input name="title" value={fields.title} maxlength="200" required /></label>
+                  <label>description <input name="description" value={fields.description} maxlength="500" required /></label>
+                  <div class="fields">
+                    <label>publish date <input name="pubDate" value={fields.pubDate} placeholder="yyyy-mm-dd" required /></label>
+                    <label>human rating <select name="human">
+                      {["", "low", "medium", "high"].map((rating) => <option value={rating} selected={fields.human === rating}>{rating || "none"}</option>)}
+                    </select></label>
+                    <label>tags (comma-separated) <input name="tags" value={fields.tags} /></label>
+                  </div>
+                  <details>
+                    <summary>author and share image</summary>
+                    <label>author <input name="author" value={fields.author} /></label>
+                    <label>image url <input name="imageUrl" value={fields.imageUrl} /></label>
+                    <label>image alt text <input name="imageAlt" value={fields.imageAlt} /></label>
+                  </details>
+                  <div class="composition">
+                    <label>markdown <textarea name="markdown" rows="13" maxlength="100000">{fields.markdown}</textarea></label>
+                    <section class="preview" data-public-origin={publicOrigin} aria-label="live preview">
+                      <h2>live preview</h2>
+                      <article class="post">
+                        <header class="post-header"><h1 data-preview-title>{fields.title}</h1></header>
+                        <div class="prose" data-preview><p>start writing to see a preview.</p></div>
+                      </article>
+                    </section>
+                  </div>
+                  <div class="actions">
+                    <button name="action" value="draft">save draft</button>
+                    <button name="action" value="publish">{selected?.isPublished ? "publish changes" : "publish post"}</button>
+                  </div>
+                </form>
+                {selected && (
+                  <form method="post" class="actions manage">
+                    <input type="hidden" name="post" value={slug} />
+                    {selected.isPublished && <button name="action" value="unpublish">unpublish</button>}
+                    <button name="action" value="delete">delete</button>
+                  </form>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+    </main>
+  </body>
+</html>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>(".post-form");
+  const markdown = form?.querySelector<HTMLTextAreaElement>("textarea");
+  const title = form?.querySelector<HTMLInputElement>('input[name="title"]');
+  const heading = document.querySelector<HTMLElement>("[data-preview-title]");
+  const preview = document.querySelector<HTMLElement>("[data-preview]");
+  const origin = document.querySelector<HTMLElement>("[data-public-origin]")?.dataset.publicOrigin;
+  let timer: number | undefined;
+  let request: AbortController | undefined;
+
+  function schedulePreview() {
+    if (!markdown || !preview || !title || !heading) return;
+    heading.textContent = title.value;
+    window.clearTimeout(timer);
+    request?.abort();
+    const source = markdown.value;
+    if (!source.trim()) {
+      preview.textContent = "start writing to see a preview.";
+      return;
+    }
+    const update = new AbortController();
+    request = update;
+    timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/preview", {
+          method: "POST", body: source, signal: update.signal,
+        });
+        if (!response.ok) throw new Error();
+        const html = await response.text();
+        if (update.signal.aborted) return;
+        preview.innerHTML = html;
+        for (const node of preview.querySelectorAll<HTMLImageElement>('img[src^="/"]:not([src^="//"])')) {
+          node.src = new URL(node.getAttribute("src") ?? "", origin).href;
+        }
+      } catch {
+        if (!update.signal.aborted) preview.textContent = "preview unavailable.";
+      }
+    }, 220);
+  }
+
+  markdown?.addEventListener("input", schedulePreview);
+  title?.addEventListener("input", schedulePreview);
+  schedulePreview();
+  document.querySelector(".manage")?.addEventListener("submit", (event) => {
+    const action = (event as SubmitEvent).submitter;
+    if (action instanceof HTMLButtonElement && !window.confirm(`${action.textContent?.trim()} this post?`)) {
+      event.preventDefault();
+    }
+  });
+</script>
+
+<style>
+  .editor { width: 100%; }
+  h2 { font-size: 1.4rem; }
+  .notice { margin-block: 1rem; color: var(--color-accent); }
+  .toolbar, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+  .toolbar { justify-content: space-between; }
+  .toolbar:not(.editing), .manage { border-block: 1px solid var(--color-line); padding-block: 0.75rem; margin-block: 1rem; }
+  .workspace, .composition, .fields { display: grid; gap: 1rem; }
+  .fields { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+  .composition { align-items: start; }
+  @media (min-width: 52rem) {
+    .workspace { grid-template-columns: 12rem minmax(0, 1fr); }
+    .composition { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  nav li { display: grid; gap: 0.15rem; padding-block: 0.35rem; }
+  small { color: var(--color-muted); }
+  nav a[aria-current] { color: var(--color-accent); }
+  .login, .post-form, label { display: grid; gap: 0.5rem; }
+  .login { max-width: 25rem; margin-block-start: 1rem; }
+  .post-form { margin-block-start: 0.75rem; gap: 0.8rem; }
+  input:not([type="hidden"]), textarea, select, button {
+    min-width: 0;
+    color: var(--color-ink);
+    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    border-radius: 0.25rem;
+    padding: 0.45rem 0.55rem;
+  }
+  input, textarea { font-family: ui-monospace, monospace; text-transform: none; }
+  textarea { width: 100%; resize: vertical; }
+  summary, button { cursor: pointer; }
+  button { color: var(--color-accent); justify-self: start; }
+  button:hover { border-color: var(--color-accent); }
+  details label { margin-block-start: 0.5rem; }
+  .preview { border: 1px solid var(--color-line); padding: 0.8rem; }
+  .preview article { margin-block-start: 1rem; min-height: 12rem; overflow-wrap: anywhere; }
+  .preview h1 { font-size: clamp(1.6rem, 3vw, 2.6rem); }
+</style>
