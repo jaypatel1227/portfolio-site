@@ -17,6 +17,9 @@ interface Props {
   modifiedTime?: Date | string;
   jsonLd?: Record<string, unknown>[];
   island?: boolean;
+  canonical?: string;
+  author?: string;
+  noindex?: boolean;
 }
 
 const {
@@ -28,9 +31,11 @@ const {
   modifiedTime,
   jsonLd = [],
   island = false,
+  canonical = new URL(Astro.url.pathname, site.url).href,
+  author = site.author,
+  noindex = false,
 } = Astro.props;
 
-const canonical = new URL(Astro.url.pathname, site.url).href;
 const pageTitle = title === site.title ? site.title : `${title} · ${site.title}`;
 const resolvedImage = image === null ? undefined : (image ?? site.shareImage);
 const ogImageUrl = resolvedImage ? absUrl(resolvedImage.url) : undefined;
@@ -60,9 +65,10 @@ const nav = [
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content={site.themeColor} />
     <title>{pageTitle}</title>
-    <meta name="description" content={description} />
-    <meta name="author" content={site.author} />
-    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {!noindex && <meta name="description" content={description} />}
+    {!noindex && <meta name="author" content={author} />}
+    {!noindex && <link rel="canonical" href={canonical} />}
     <link rel="preload" href="/Jay.woff" as="font" type="font/woff" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="sitemap" href="/sitemap-index.xml" />
@@ -74,6 +80,7 @@ const nav = [
     />
     <link type="text/plain" rel="author" href="/humans.txt" />
 
+    {!noindex && <>
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
@@ -100,9 +107,10 @@ const nav = [
         <meta property="article:modified_time" content={new Date(modifiedTime).toISOString()} />
       )
     }
-    {ogType === "article" && <meta property="article:author" content={site.author} />}
+    {ogType === "article" && <meta property="article:author" content={author} />}
 
     <script type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, "\\u003c")} />
+    </>}
   </head>
   <body class="font-hand min-h-dvh flex flex-col">
     {island && <Island />}

@@ -5,6 +5,7 @@ import {
   absUrl,
   blogPostingJsonLd,
   formatDate,
+  postCanonical,
   site,
   type PostFrontmatter,
 } from "../data/site";
@@ -14,14 +15,14 @@ type Props = {
 };
 
 const { frontmatter } = Astro.props;
-const canonical = new URL(Astro.url.pathname, site.url).href;
+const canonical = postCanonical(Astro.url.pathname);
 const author = frontmatter.author ?? site.author;
 const published = frontmatter.pubDate;
 const updated = frontmatter.updatedDate;
 const tags = frontmatter.tags ?? [];
 const image = frontmatter.image
   ? { url: frontmatter.image.url, alt: frontmatter.image.alt }
-  : null;
+  : site.shareImage;
 
 const jsonLd = [
   blogPostingJsonLd({
@@ -31,7 +32,8 @@ const jsonLd = [
     pubDate: published,
     updatedDate: updated,
     tags,
-    imageUrl: image ? absUrl(image.url) : undefined,
+    imageUrl: absUrl(image.url),
+    author,
   }),
 ];
 ---
@@ -41,6 +43,8 @@ const jsonLd = [
   description={frontmatter.description}
   ogType="article"
   image={image}
+  author={author}
+  canonical={canonical}
   publishedTime={published}
   modifiedTime={updated ?? published}
   jsonLd={jsonLd}

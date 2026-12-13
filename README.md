@@ -21,27 +21,38 @@ appear on the public blog, feed, and sitemap within about 45 seconds.
 
 Run `bun install`, then set these in the root `.env` with local-only values:
 
-- `BLOG_ADMIN_PASSWORD`: a password you can type to sign in.
-- `BLOG_SESSION_SECRET`: a random secret (`openssl rand -hex 32`).
+- `EDITOR_DEV_IDENTITY=1`: enable the local identity chooser; never set this on Netlify or for an editor build.
+- `EDITOR_ALLOWED_GITHUB_ID=25274802`: Jay's numeric GitHub account ID.
+- `EDITOR_SESSION_SECRET`: a random secret (`openssl rand -hex 32`).
 - `BLOG_LOCAL_BLOBS_TOKEN`: a different random secret (`openssl rand -hex 32`).
 
-In separate terminals run `bun run dev:blobs`, `bun run dev --host 127.0.0.1`,
+In separate terminals run `bun run dev:blobs`, `bun run dev --host localhost`,
 and `bun run dev:editor`. Open the [editor](http://localhost:4322) and the
-[public blog](http://127.0.0.1:4321/blog) (use the address Astro prints if the
+[public blog](http://localhost:4321/blog) (use the address Astro prints if the
 editor port is taken). Both use a shared local Blobs
 emulator. **Import existing posts** copies all ten legacy posts without
 overwriting edits. No Netlify credentials are needed for this preview.
+Choose **Try as Jay** to edit or **Try as another identity** to verify access is denied.
+Set `BLOG_LOCAL_BLOBS_DIR` to a fresh directory for a clean set of sample data.
+Behind a preview proxy, use `EDITOR_ORIGIN` and `PUBLIC_SITE_URL` for
+the exact browser origins (scheme and host, no trailing slash), and start the
+public app with `bun run dev --host 0.0.0.0`.
 
 ### Deploy the editor separately
 
 When ready to roll this out, connect this repo to a **second** Netlify site with
 base directory `editor`, Node.js 24, and Bun available. The editor's
-`netlify.toml` builds from the shared root lockfile and publishes `dist`.
+`netlify.toml` builds from the shared root lockfile and publishes `dist`; no
+separate dependency install is needed. In GitHub developer settings, create an
+OAuth App with the editor's homepage URL and the callback
+`https://<editor-host>/auth/callback`.
 Set these variables on the **editor site only**, scoped to **Functions** and
 **Production** (not deploy previews):
 
-- `BLOG_ADMIN_PASSWORD`: a long, unique password.
-- `BLOG_SESSION_SECRET`: a separate random secret (`openssl rand -hex 32`).
+- `EDITOR_ORIGIN`: the exact HTTPS origin of the private editor.
+- `EDITOR_ALLOWED_GITHUB_ID=25274802`: permits only Jay's GitHub account (`jaypatel1227`).
+- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`: credentials for the OAuth App.
+- `EDITOR_SESSION_SECRET`: a separate random secret (`openssl rand -hex 32`).
 - `PUBLIC_SITE_ID`: the portfolio site's Netlify project ID.
 - `NETLIFY_AUTH_TOKEN`: a personal access token from an account authorized
   to write the portfolio site's Netlify Blobs. Keep it out of the repo.

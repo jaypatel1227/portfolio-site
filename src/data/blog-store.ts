@@ -1,9 +1,8 @@
 import { getStore, type Store } from "@netlify/blobs";
 import { blogStoreName, localBlogStore } from "./blog-blobs";
-import { parsePost } from "./blog-markdown";
+import { parsePost, parsePublishedPost } from "./blog-markdown";
+import { publishedPrefix, readRevision } from "./blog-revision";
 
-export const publishedPrefix = "posts/";
-export const unpublished = "unpublished";
 export const legacyPosts = new Map(Object.entries(
   import.meta.glob<string>("./legacy-posts/*.md", { eager: true, query: "?raw", import: "default" }),
 ).map(([file, source]) => [file.slice("./legacy-posts/".length, -3), source]));
@@ -16,9 +15,10 @@ export function isPostSlug(slug: string) {
   return slug.length <= 100 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
 }
 
-export function toPost(slug: string, source: string | null) {
-  if (!source || source === unpublished) return null;
-  return { slug, url: `/posts/${slug}`, ...parsePost(source) };
+export function toPost(slug: string, source: string | null, draft = false) {
+  if (!source) return null;
+  const post = draft ? parsePost(source, true) : parsePublishedPost(slug, source);
+  return post && { slug, url: `/posts/${slug}`, ...post };
 }
 
 export async function listSlugs(store: Store, prefix: string) {
@@ -32,21 +32,26 @@ export async function listSlugs(store: Store, prefix: string) {
   return slugs;
 }
 
-export function publishedSource(store: Store, slug: string) {
-  return store.get(publishedPrefix + slug, { type: "text" })
-    .then((source) => source ?? legacyPosts.get(slug) ?? null);
+export async function storedRevision(store: Store, slug: string) {
+  const source = await store.get(publishedPrefix + slug, { type: "text" });
+  try {
+    return readRevision(source, legacyPosts.get(slug) ?? null);
+  } catch {
+    console.warn(`Skipping malformed blog revision: ${slug}`);
+    return readRevision(null, null);
+  }
 }
 
 export async function listPosts(store = publicStore()) {
   const slugs = new Set([...legacyPosts.keys(), ...await listSlugs(store, publishedPrefix)]);
   const entries = await Promise.all([...slugs].map(async (slug) =>
-    toPost(slug, await publishedSource(store, slug)),
+    toPost(slug, (await storedRevision(store, slug)).live),
   ));
   return entries.filter((post) => post !== null);
 }
 
 export async function getPost(slug: string) {
-  return isPostSlug(slug) ? toPost(slug, await publishedSource(publicStore(), slug)) : null;
+  return isPostSlug(slug) ? toPost(slug, (await storedRevision(publicStore(), slug)).live) : null;
 }
 
 export function cacheBlogResponse(headers: Headers) {

@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import ArchiveControls from "./ArchiveControls.astro";
 import PostHuman from "./PostHuman.astro";
-import { groupPostsByYear } from "../data/posts";
+import { groupPostsByYear, uniqueArchiveTags } from "../data/posts";
 import { listPosts } from "../data/blog-store";
 
 const description =
@@ -17,9 +17,9 @@ const all = view === "all";
 const posts = await listPosts();
 const years = groupPostsByYear(posts, all ? undefined : 5);
 const count = posts.length;
-const tags = [...new Set(
+const tags = uniqueArchiveTags(
   [...years.values()].flatMap((entries) => entries.flatMap(({ frontmatter }) => frontmatter.tags ?? [])),
-)].sort((a, b) => a.localeCompare(b, "en"));
+);
 const dateLabel = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",

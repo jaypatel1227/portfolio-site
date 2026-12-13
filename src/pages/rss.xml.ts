@@ -2,7 +2,7 @@ import rss from "@astrojs/rss";
 import type { APIContext } from "astro";
 import { cacheBlogResponse, listPosts } from "../data/blog-store";
 import { groupPostsByYear } from "../data/posts";
-import { site } from "../data/site";
+import { postCanonical, site } from "../data/site";
 
 export const prerender = false;
 
@@ -20,7 +20,8 @@ export async function GET(context: APIContext) {
       title: frontmatter.title,
       description: frontmatter.description,
       pubDate: date,
-      link: url,
+      link: postCanonical(url),
+      author: frontmatter.author ?? site.author,
       categories: frontmatter.tags,
     })),
     customData: `<language>en-us</language><copyright>${site.copyright}</copyright>`,

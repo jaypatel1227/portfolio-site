@@ -1,30 +1,56 @@
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
-import remarkGfm from "remark-gfm";
-import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
+import { markdownToMdast } from "satteri";
 import { unified } from "unified";
 import { parse, stringify } from "yaml";
 import { isHumanRating } from "./posts";
 import type { PostFrontmatter } from "./site";
 
 const markdownPipeline = unified()
-  .use(remarkParse)
-  .use(remarkGfm)
-  .use(remarkRehype, { allowDangerousHtml: true })
+  .use(remarkRehype, { allowDangerousHtml: true, clobberPrefix: "" })
   .use(rehypeRaw)
   .use(rehypeSanitize, {
     ...defaultSchema,
     attributes: {
       ...defaultSchema.attributes,
       img: [...(defaultSchema.attributes?.img ?? []), ["className", "post-art-float"], ["loading", "lazy"]],
+      h2: [...(defaultSchema.attributes?.h2 ?? []), ["className", "sr-only"]],
     },
   })
   .use(rehypeStringify);
 
 export async function renderMarkdown(markdown: string) {
-  return String(await markdownPipeline.process(markdown));
+  const ids = new Map<string, number>();
+  const source = markdownToMdast(markdown, {
+    features: { gfm: true, smartPunctuation: true },
+  });
+  if (source.type !== "root") throw new Error("Expected Markdown root");
+  const tree = await markdownPipeline.run(source);
+  return markdownPipeline.stringify(tree)
+    .replace(/<(h[2-6])>([\s\S]*?)<\/\1>/g, (whole: string, tag: string, content: string) => {
+      const slug = content.replace(/<[^>]+>/g, "").replace(/&[a-z#\d]+;/gi, " ")
+        .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+      if (!slug) return whole;
+      const count = (ids.get(slug) ?? 0) + 1;
+      ids.set(slug, count);
+      const id = `post-section-${slug}${count > 1 ? `-${count}` : ""}`;
+      return `<${tag} id="${id}">${content} <a class="section-link" href="#${id}" aria-label="Link to this section">#</a></${tag}>`;
+    })
+    .replace(/href="#(fn(?:ref)?-[^"]+)"([^>]*\bdata-footnote-(?:ref|backref)=)/g, 'href="#user-content-$1"$2')
+    .replace(/<pre>/g, '<pre tabindex="0">')
+    .replace(/<table>/g, '<div class="table-scroll" tabindex="0" role="region" aria-label="Table"><table>')
+    .replace(/<\/table>/g, "</table></div>");
+}
+
+export function parsePublishedPost(slug: string, source: string) {
+  try {
+    return parsePost(source);
+  } catch {
+    console.warn(`Skipping malformed published post: ${slug}`);
+    return null;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -48,12 +74,14 @@ function image(value: unknown): PostFrontmatter["image"] {
   return { url, alt };
 }
 
-export function validateFrontmatter(input: unknown): PostFrontmatter {
+export function validateFrontmatter(input: unknown, draft = false): PostFrontmatter {
   if (!isRecord(input)) throw new Error("Post frontmatter is required.");
   const title = text(input.title);
-  const description = text(input.description);
+  const description = text(input.description) ?? "";
   const pubDate = date(input.pubDate);
-  if (!title || !description || !pubDate) throw new Error("Add a title, description, and valid publish date.");
+  if (!title || (!draft && !description) || !pubDate) {
+    throw new Error(draft ? "Add a title and valid publish date." : "Add a title, description, and valid publish date.");
+  }
   const updatedDate = date(input.updatedDate);
   const author = text(input.author);
   const human = text(input.human);
@@ -72,12 +100,12 @@ export function validateFrontmatter(input: unknown): PostFrontmatter {
   };
 }
 
-export function parsePost(source: string) {
+export function parsePost(source: string, draft = false) {
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source);
   if (!match) throw new Error("Post frontmatter is required.");
   const input: unknown = parse(match[1], { maxAliasCount: 0 });
   return {
-    frontmatter: validateFrontmatter(input),
+    frontmatter: validateFrontmatter(input, draft),
     markdown: source.slice(match[0].length).replace(/^\r?\n/, ""),
   };
 }

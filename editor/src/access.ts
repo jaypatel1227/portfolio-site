@@ -1,50 +1,49 @@
-import { createHmac } from "node:crypto";
-import { getStore } from "@netlify/blobs";
 import type { AstroCookies } from "astro";
 import { getSecret } from "astro:env/server";
-import { localBlogStore } from "../../src/data/blog-blobs";
-import { editorCookie, hasEditorSession } from "./auth";
+import { createEditorSession, editorCookie, editorCookieOptions, editorSessionSeconds, hasEditorSession } from "./auth";
 
-const authStoreName = "blog-editor-auth";
-const attemptLimit = 5;
-export const lockoutSeconds = 15 * 60;
-
-export function editorSecrets() {
-  const password = getSecret("BLOG_ADMIN_PASSWORD");
-  const secret = getSecret("BLOG_SESSION_SECRET");
-  return password && secret ? { password, secret } : undefined;
-}
-
-export function isSignedIn(cookies: AstroCookies, credentials = editorSecrets()) {
-  return !!credentials && hasEditorSession(cookies.get(editorCookie)?.value, credentials.secret, credentials.password);
-}
-
-export function loginAttemptKey(secret: string, address: string) {
-  return createHmac("sha256", secret).update(address).digest("hex");
-}
-
-function attemptsStore() {
-  return localBlogStore(authStoreName) ?? getStore({ name: authStoreName, consistency: "strong" });
-}
-
-export async function reserveLoginAttempt(key: string) {
-  const store = attemptsStore();
-  const now = Math.floor(Date.now() / 1000);
-  for (let retry = 0; retry < 5; retry++) {
-    const entry = await store.getWithMetadata(key, { type: "text" });
-    const expires = Number(entry?.metadata.expires);
-    const active = expires > now;
-    const count = active ? Number(entry?.data) : 0;
-    if (count >= attemptLimit) return expires - now;
-    const result = await store.set(key, String(count + 1), {
-      ...(entry?.etag ? { onlyIfMatch: entry.etag } : { onlyIfNew: true }),
-      metadata: { expires: active ? expires : now + lockoutSeconds },
-    });
-    if (result.modified) return 0;
+export function editorOrigin(url: URL) {
+  const configured = getSecret("EDITOR_ORIGIN");
+  if (!configured) {
+    return import.meta.env.DEV && ["localhost", "127.0.0.1"].includes(url.hostname)
+      ? url.origin : undefined;
   }
-  return 1;
+  try {
+    const origin = new URL(configured);
+    if (origin.origin !== configured || (origin.protocol !== "https:" && !import.meta.env.DEV)) return undefined;
+    return origin.origin;
+  } catch {
+    return undefined;
+  }
 }
 
-export async function clearLoginAttempts(key: string) {
-  await attemptsStore().delete(key);
+export function editorCredentials(url: URL) {
+  const allowedId = getSecret("EDITOR_ALLOWED_GITHUB_ID");
+  const secret = getSecret("EDITOR_SESSION_SECRET");
+  const origin = editorOrigin(url);
+  const dev = import.meta.env.DEV && process.env.NODE_ENV !== "production" && getSecret("EDITOR_DEV_IDENTITY") === "1";
+  const clientId = getSecret("GITHUB_CLIENT_ID");
+  const clientSecret = getSecret("GITHUB_CLIENT_SECRET");
+  if (!allowedId || !/^[1-9]\d*$/.test(allowedId) || !secret || secret.length < 32 || !origin) return undefined;
+  if (dev) return { allowedId, secret, origin, oauth: undefined };
+  if (!clientId || !clientSecret) return undefined;
+  return { allowedId, secret, origin, oauth: { clientId, clientSecret, redirectUri: origin + "/auth/callback" } };
+}
+
+export function isSignedIn(cookies: AstroCookies, credentials: ReturnType<typeof editorCredentials>) {
+  return !!credentials && hasEditorSession(cookies.get(editorCookie)?.value, credentials.secret, credentials.allowedId);
+}
+
+export function finishSignIn(cookies: AstroCookies, credentials: NonNullable<ReturnType<typeof editorCredentials>>, id: string | undefined) {
+  if (id !== credentials.allowedId) {
+    cookies.delete(editorCookie, editorCookieOptions);
+    return new Response(null, { status: 303, headers: { Location: "/?status=not-allowed" } });
+  }
+  cookies.set(editorCookie, createEditorSession(credentials.secret, credentials.allowedId), {
+    ...editorCookieOptions, maxAge: editorSessionSeconds,
+  });
+  return new Response(
+    '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><title>Sign-in complete</title><a href="/">Continue to the editor</a>',
+    { headers: { "Content-Type": "text/html; charset=utf-8" } },
+  );
 }

@@ -1,11 +1,8 @@
 import { getStore, type Store } from "@netlify/blobs";
 import { getSecret } from "astro:env/server";
 import { blogStoreName, localBlogStore } from "../../src/data/blog-blobs";
-import {
-  isPostSlug, legacyPosts, listSlugs, publishedPrefix, publishedSource, toPost, unpublished,
-} from "../../src/data/blog-store";
-
-const draftPrefix = "drafts/";
+import { legacyPosts, listSlugs, storedRevision, toPost } from "../../src/data/blog-store";
+import { publishedPrefix, writeRevision } from "../../src/data/blog-revision";
 
 export function publishingStore() {
   const local = localBlogStore(blogStoreName);
@@ -23,20 +20,14 @@ export function slugFromTitle(title: string) {
 }
 
 export async function editorPost(store: Store, slug: string) {
-  const [draft, live] = await Promise.all([
-    store.get(draftPrefix + slug, { type: "text" }),
-    publishedSource(store, slug),
-  ]);
+  const { draft, live, version } = await storedRevision(store, slug);
   const published = toPost(slug, live);
-  const post = toPost(slug, draft) ?? published;
-  return post && { ...post, isPublished: !!published, hasDraft: !!draft };
+  const post = toPost(slug, draft, true) ?? published;
+  return post && { ...post, version, isPublished: !!published, hasDraft: !!draft };
 }
 
 export async function listEditorPosts(store: Store) {
-  const [drafts, published] = await Promise.all([
-    listSlugs(store, draftPrefix), listSlugs(store, publishedPrefix),
-  ]);
-  const slugs = new Set([...legacyPosts.keys(), ...drafts, ...published]);
+  const slugs = new Set([...legacyPosts.keys(), ...await listSlugs(store, publishedPrefix)]);
   const entries = await Promise.all([...slugs].map((slug) => editorPost(store, slug)));
   return entries.filter((entry) => entry !== null);
 }
@@ -48,23 +39,6 @@ export async function importLegacyPosts(store: Store) {
   return results.filter((result) => result.modified).length;
 }
 
-export async function saveDraft(store: Store, slug: string, source: string, creating: boolean) {
-  const result = await store.set(draftPrefix + slug, source, creating ? { onlyIfNew: true } : undefined);
-  return result.modified;
-}
-
-export async function publishDraft(store: Store, slug: string, source: string) {
-  await store.set(publishedPrefix + slug, source);
-  await store.delete(draftPrefix + slug);
-}
-
-export async function removePublication(store: Store, slug: string, keepDraft: boolean) {
-  if (!isPostSlug(slug)) return;
-  const live = await publishedSource(store, slug);
-  if (keepDraft && live && live !== unpublished) {
-    await store.set(draftPrefix + slug, live, { onlyIfNew: true });
-  }
-  if (legacyPosts.has(slug)) await store.set(publishedPrefix + slug, unpublished);
-  else await store.delete(publishedPrefix + slug);
-  if (!keepDraft) await store.delete(draftPrefix + slug);
+export function changePost(store: Store, slug: string, version: string, action: Parameters<typeof writeRevision>[4]) {
+  return writeRevision(store, slug, legacyPosts.get(slug) ?? null, version, action);
 }

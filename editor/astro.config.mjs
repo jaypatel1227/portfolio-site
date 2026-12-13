@@ -6,12 +6,26 @@ import { defineConfig } from "astro/config";
 
 export default defineConfig({
   output: "server",
+  security: { checkOrigin: false },
+  integrations: [{
+    name: "editor-auth",
+    hooks: {
+      "astro:config:setup": ({ command }) => {
+        if (command === "build" && process.env.EDITOR_DEV_IDENTITY === "1") {
+          throw new Error("Unset EDITOR_DEV_IDENTITY for a production build.");
+        }
+      },
+    },
+  }],
   adapter: netlify({
     devFeatures: { images: false, environmentVariables: false, edgeFunctions: false },
   }),
   vite: {
     plugins: [tailwindcss()],
     resolve: { alias: { "/Jay.woff": fileURLToPath(new URL("../public/Jay.woff", import.meta.url)) } },
-    server: { fs: { allow: [fileURLToPath(new URL("..", import.meta.url))] } },
+    server: {
+      allowedHosts: process.env.EDITOR_ORIGIN ? [new URL(process.env.EDITOR_ORIGIN).hostname] : [],
+      fs: { allow: [fileURLToPath(new URL("..", import.meta.url))] },
+    },
   },
 });

@@ -139,6 +139,7 @@ export function blogPostingJsonLd(input: {
   updatedDate?: Date | string;
   tags?: readonly string[];
   imageUrl?: string;
+  author?: string;
 }) {
   return {
     "@type": "BlogPosting",
@@ -146,13 +147,19 @@ export function blogPostingJsonLd(input: {
     description: input.description,
     datePublished: toIsoDate(input.pubDate),
     dateModified: toIsoDate(input.updatedDate ?? input.pubDate),
-    author: { "@id": `${site.url}/#person` },
+    author: input.author && input.author !== site.author
+      ? { "@type": "Person", name: input.author }
+      : { "@id": `${site.url}/#person` },
     publisher: { "@id": `${site.url}/#person` },
     mainEntityOfPage: input.canonical,
     inLanguage: site.language,
     ...(input.imageUrl ? { image: input.imageUrl } : {}),
     ...(input.tags && input.tags.length > 0 ? { keywords: input.tags.join(", ") } : {}),
   };
+}
+
+export function postCanonical(path: string) {
+  return absUrl(path.replace(/\/+$/, "") + "/");
 }
 
 export function jsonLdGraph(extra: Record<string, unknown>[] = []) {

@@ -13,5 +13,8 @@ export default defineConfig({
   integrations: [sitemap({ customSitemaps: ["https://jaypa.tel/sitemap-posts.xml"] })],
   vite: {
     plugins: [tailwindcss()],
+    server: {
+      allowedHosts: process.env.PUBLIC_SITE_URL ? [new URL(process.env.PUBLIC_SITE_URL).hostname] : [],
+    },
   },
 });

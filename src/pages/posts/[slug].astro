@@ -12,11 +12,12 @@ if (post) {
 } else {
   Astro.response.status = 404;
   Astro.response.headers.set("Cache-Control", "no-store");
+  Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 }
 ---
 
 {
   post
     ? <Post frontmatter={post.frontmatter}><Fragment set:html={await renderMarkdown(post.markdown)} /></Post>
-    : <Base title="Post not found"><h1>post not found</h1><a href="/blog">back to the blog</a></Base>
+    : <Base title="Post not found" noindex><h1>post not found</h1><a href="/blog">back to the blog</a></Base>
 }
