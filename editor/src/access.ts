@@ -2,10 +2,14 @@ import type { AstroCookies } from "astro";
 import { getSecret } from "astro:env/server";
 import { createEditorSession, editorCookie, editorCookieOptions, editorSessionSeconds, hasEditorSession } from "./auth";
 
+export function isLoopback(url: URL) {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+}
+
 export function editorOrigin(url: URL) {
   const configured = getSecret("EDITOR_ORIGIN");
   if (!configured) {
-    return import.meta.env.DEV && ["localhost", "127.0.0.1"].includes(url.hostname)
+    return import.meta.env.DEV && isLoopback(url)
       ? url.origin : undefined;
   }
   try {
@@ -15,6 +19,11 @@ export function editorOrigin(url: URL) {
   } catch {
     return undefined;
   }
+}
+
+export function allowsEditorPost(url: URL, origin: string | null) {
+  return origin !== null && (origin === editorOrigin(url)
+    || (import.meta.env.DEV && isLoopback(url) && origin === url.origin));
 }
 
 export function editorCredentials(url: URL) {

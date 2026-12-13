@@ -6,7 +6,7 @@ import PostHuman from "../../../src/components/PostHuman.astro";
 import { validateFrontmatter, serializePost } from "../../../src/data/blog-markdown";
 import { isPostSlug } from "../../../src/data/blog-store";
 import { initialVersion } from "../../../src/data/blog-revision";
-import { editorCredentials, finishSignIn, isSignedIn } from "../access";
+import { editorCredentials, finishSignIn, isLoopback, isSignedIn } from "../access";
 import { editorCookie, editorCookieOptions } from "../auth";
 import {
   publishingStore, editorPost, listEditorPosts, importLegacyPosts,
@@ -17,7 +17,9 @@ const credentials = editorCredentials(Astro.url);
 const signedIn = isSignedIn(Astro.cookies, credentials);
 const redirect = (path: string) => new Response(null, { status: 303, headers: { Location: path } });
 const postLink = (slug: string) => `/?post=${encodeURIComponent(slug)}`;
-const publicOrigin = new URL(getSecret("PUBLIC_SITE_URL") ?? (import.meta.env.DEV ? "http://localhost:4321" : site.url)).origin;
+const publicURL = new URL(getSecret("PUBLIC_SITE_URL") ?? (import.meta.env.DEV ? "http://localhost:4321" : site.url));
+const readerOnly = import.meta.env.DEV && !isLoopback(Astro.url) && isLoopback(publicURL);
+const publicOrigin = readerOnly ? site.url : publicURL.origin;
 const notify = Astro.url.searchParams.get("status");
 const announcements = new Map([
   ["draft", "draft saved."], ["published", "post published."],
@@ -195,7 +197,7 @@ if (signedIn) {
               <div>
                 <div class="toolbar editing editor-ui">
                   <h2>{slug ? "Edit post" : "New post"}</h2>
-                  {selected?.isPublished && <a href={publicOrigin + selected.url}>view live post</a>}
+                  {selected?.isPublished && !readerOnly && <a href={publicOrigin + selected.url}>view live post</a>}
                 </div>
                 <form class="post-form" method="post" data-public-path={selected?.url ?? "/posts/draft"} data-default-author={site.author}>
                   <input type="hidden" name="post" value={slug} />

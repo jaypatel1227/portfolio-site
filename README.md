@@ -34,9 +34,12 @@ emulator. **Import existing posts** copies all ten legacy posts without
 overwriting edits. No Netlify credentials are needed for this preview.
 Choose **Try as Jay** to edit or **Try as another identity** to verify access is denied.
 Set `BLOG_LOCAL_BLOBS_DIR` to a fresh directory for a clean set of sample data.
-Behind a preview proxy, use `EDITOR_ORIGIN` and `PUBLIC_SITE_URL` for
-the exact browser origins (scheme and host, no trailing slash), and start the
-public app with `bun run dev --host 0.0.0.0`.
+Behind a preview proxy, set `EDITOR_ORIGIN` to the exact HTTPS editor origin
+(scheme and host, no trailing slash). If you also have a browser-accessible
+public preview origin, set `PUBLIC_SITE_URL` to it and start the public app
+with `bun run dev --host 0.0.0.0`. Without a public preview URL, use
+**Reader preview** in the editor; site links and images use the live portfolio
+instead of the local-only public server.
 
 ### Deploy the editor separately
 

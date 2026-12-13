@@ -4,9 +4,18 @@ import netlify from "@astrojs/netlify";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 
+const editorOrigin = process.env.EDITOR_ORIGIN ? new URL(process.env.EDITOR_ORIGIN) : undefined;
+
 export default defineConfig({
   output: "server",
-  security: { checkOrigin: false },
+  security: {
+    checkOrigin: false,
+    allowedDomains: editorOrigin?.protocol === "https:" ? [{
+      protocol: "https",
+      hostname: editorOrigin.hostname,
+      ...(editorOrigin.port ? { port: editorOrigin.port } : {}),
+    }] : [],
+  },
   integrations: [{
     name: "editor-auth",
     hooks: {
@@ -24,7 +33,7 @@ export default defineConfig({
     plugins: [tailwindcss()],
     resolve: { alias: { "/Jay.woff": fileURLToPath(new URL("../public/Jay.woff", import.meta.url)) } },
     server: {
-      allowedHosts: process.env.EDITOR_ORIGIN ? [new URL(process.env.EDITOR_ORIGIN).hostname] : [],
+      allowedHosts: editorOrigin ? [editorOrigin.hostname] : [],
       fs: { allow: [fileURLToPath(new URL("..", import.meta.url))] },
     },
   },
