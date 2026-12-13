@@ -21,7 +21,13 @@ Keep RNG consumption order stable in composition and animation initialization.
 Pixel dimensions and palette indices in model functions are artwork coordinates;
 behavior thresholds belong in `config.ts`.
 
-Narrow screens and reduced motion draw at `STILL_TIME`, without input or RAF.
+Narrow screens and reduced motion draw at `STILL_TIME`, without input or a continuous RAF.
+Short-landscape scrolls remeasure the visible header/footer gap in one queued frame
+so the complete resting overview stays above footer links.
+Startup yields one paint to the server-rendered text before building the scene.
+The resting desktop scene updates at 30 fps; exploration updates at up to 60 fps,
+independent of display refresh rate. The render grid uses two CSS pixels at rest
+and one close up, always nearest-filtered.
 The page owns one WebGL context. Cleanup aborts event listeners, disconnects the
 observer, stops RAF and disposes scene resources; pending detail work is inert
 after disposal. Development-only inspection is exposed as `window.__island`.

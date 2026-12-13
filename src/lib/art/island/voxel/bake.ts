@@ -28,12 +28,12 @@ export function* bakeLayers(m: VoxelModel, palette: readonly string[], { topTint
     (byHeight[f.h] ??= []).push(f); area += f.w * f.h; widest = Math.max(widest, f.w);
   });
 
-  // Tallest shelves first; nearest filtering without mipmaps needs no gutters.
-  const width = Math.max(widest, Math.ceil(Math.sqrt(area)));
+  // Extruded gutters protect small faces from sampling empty atlas texels.
+  const width = area ? Math.max(widest + 2, Math.ceil(Math.sqrt(area))) : 1;
   let x = 0, y = 0, row = 0;
   function place(f: Face) {
-    if (x + f.w > width) { x = 0; y += row; row = 0; }
-    x += f.w; row = Math.max(row, f.h);
+    if (x + f.w + 2 > width) { x = 0; y += row; row = 0; }
+    x += f.w + 2; row = Math.max(row, f.h + 2);
   }
   const faces: Face[] = [];
   for (let h = byHeight.length - 1; h > 0; h--) {
@@ -52,14 +52,14 @@ export function* bakeLayers(m: VoxelModel, palette: readonly string[], { topTint
   const inks = palette.map(color => new THREE.Color(color));
   // Cache only combinations present on the shell; zero means not painted yet.
   const colors = new Uint32Array(m.height * inks.length * 12);
-  const mesh = surfaceMesh(m), uv: number[] = [], p = [0, 0, 0];
+  const mesh = surfaceMesh(m, faces.length), uv = new Float32Array(faces.length * 8), p = [0, 0, 0];
   const mw = m.width, mh = m.height, md = m.depth, cells = m.cells;
   const strideX = 1, strideY = mw * md, strideZ = mw;
   for (let n = 0; n < faces.length; n++) {
     if (n % 128 === 0) yield;
     const f = faces[n], u = (f.d + 1) % 3, v = (f.d + 2) % 3;
     place(f);
-    const left = x - f.w, side = f.d * 2 + Number(f.sign > 0);
+    const left = x - f.w - 1, top = y + 1, side = f.d * 2 + Number(f.sign > 0);
     const ox = f.d === 0 ? f.sign : 0, oz = f.d === 2 ? f.sign : 0;
     const checkOverhang = f.d !== 1;
     for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) {
@@ -84,17 +84,29 @@ export function* bakeLayers(m: VoxelModel, palette: readonly string[], { topTint
         colors[key] = shade.getHex() + 1;
       }
       const c = colors[key] - 1;
-      const k = ((y + j) * width + left + i) * 4;
+      const k = ((top + j) * width + left + i) * 4;
       pixels[k] = c >> 16; pixels[k + 1] = c >> 8; pixels[k + 2] = c; pixels[k + 3] = 255;
     }
+    for (let j = 0; j < f.h; j++) {
+      const start = ((top + j) * width + left) * 4, end = start + f.w * 4;
+      pixels.copyWithin(start - 4, start, start + 4);
+      pixels.copyWithin(end, end - 4, end);
+    }
+    const start = (top * width + left - 1) * 4, end = start + (f.w + 2) * 4;
+    pixels.copyWithin(start - width * 4, start, end);
+    pixels.copyWithin(start + f.h * width * 4, start + (f.h - 1) * width * 4, end + (f.h - 1) * width * 4);
     mesh.quad(f);
-    uv.push(left / width, y / height, x / width, y / height, x / width, (y + f.h) / height, left / width, (y + f.h) / height);
+    const at = n * 8;
+    uv[at] = uv[at + 6] = left / width;
+    uv[at + 1] = uv[at + 3] = top / height;
+    uv[at + 2] = uv[at + 4] = (x - 1) / width;
+    uv[at + 5] = uv[at + 7] = (top + f.h) / height;
   }
   yield;
   const texture = new THREE.DataTexture(pixels, width, height);
   pixelFilters(texture); texture.needsUpdate = true;
   const geometry = mesh.finish();
   yield;
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   return { geometry, material: new THREE.MeshBasicMaterial({ map: texture }) };
 }

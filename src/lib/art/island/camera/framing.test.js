@@ -15,7 +15,7 @@ void it("fits the clearing between the hero and footer on phones and narrow tabl
 });
 
 void it("fits the entire island to the right of measured text on desktops, foldables and landscape phones", () => {
-  for (const [width, height, right, bottom, footer] of [[1440, 900, 640, 570, 794], [1024, 768, 480, 530, 635], [884, 1104, 420, 340, 970], [1104, 884, 500, 500, 750], [844, 390, 390, 320, 500]]) {
+  for (const [width, height, right, bottom, footer] of [[1440, 900, 640, 570, 794], [1024, 768, 480, 530, 635], [884, 1104, 420, 340, 970], [1104, 884, 500, 500, 750], [844, 390, 390, 320, 500], [667, 375, 310, 350, 420], [568, 320, 265, 365, 440]]) {
     const frame = restFraming(width, height, { right, bottom }, 74, footer);
     assert.equal(frame.side, true);
     const scale = height / frame.vertical;
@@ -53,5 +53,17 @@ void it("keeps the island inside short landscape viewports even when the hero an
     const horizontalRadius = 25 / frame.vertical * height / width;
     assert.ok(frame.centerX - horizontalRadius >= 0);
     assert.ok(frame.centerX + horizontalRadius <= 1);
+  }
+});
+
+void it("keeps the complete landscape overview above the footer as the page scrolls", () => {
+  for (const [width, height, right, header, footer, scroll] of [[568, 320, 265, 66, 351, 119], [667, 375, 310, 66, 383, 100], [844, 390, 390, 66, 383, 80]]) {
+    for (const offset of [0, scroll / 2, scroll]) {
+      const frame = restFraming(width, height, { right, bottom: 315 - offset }, header - offset, footer - offset);
+      const radius = 19 * height / frame.vertical;
+      assert.equal(frame.side, true);
+      assert.ok(frame.centerY * height - radius >= 24 - 1e-8);
+      assert.ok(frame.centerY * height + radius <= Math.min(height, footer - offset) - 24 + 1e-8);
+    }
   }
 });

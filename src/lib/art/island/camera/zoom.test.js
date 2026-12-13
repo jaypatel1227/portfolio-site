@@ -8,14 +8,14 @@ void it("clamps free zoom between close inspection and the resting view", () => 
   assert.equal(clampZoom(15, 60), 15);
 });
 void it("increases pixel resolution close up without changing narrow still-frame resolution", () => {
-  assert.equal(pixelScale(60, 1440), 3);
+  assert.equal(pixelScale(60, 1440), 2);
   assert.equal(pixelScale(16, 1440), 2);
   assert.equal(pixelScale(6, 1440), 1);
   assert.equal(pixelScale(100, 390), 2);
 });
 
 void it("keeps one integer pixel grid and holds it through boundary jitter in both directions", () => {
-  for (const [center, fine, coarse] of [[10, 1, 2], [22, 2, 3]]) {
+  for (const [center, fine, coarse] of [[10, 1, 2]]) {
     for (const initial of [fine, coarse]) {
       let grid = initial;
       for (const height of [center, center - 0.1, center + 0.1, center, center + 0.5]) {
@@ -27,7 +27,7 @@ void it("keeps one integer pixel grid and holds it through boundary jitter in bo
     assert.equal(pixelScale(center + 1.01, 1440, fine), coarse);
   }
   assert.equal(pixelScale(6, 1440, 3), 1);
-  assert.equal(pixelScale(60, 1440, 1), 3);
+  assert.equal(pixelScale(60, 1440, 1), 2);
   for (let height = 6; height <= 60; height += 0.03) assert.ok(Number.isInteger(pixelScale(height, 1440)));
 });
 

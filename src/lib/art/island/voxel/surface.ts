@@ -42,26 +42,29 @@ export function* surfaceLayers(m: VoxelModel, byColor: boolean, emit: (face: Fac
   }
 }
 
-export function surfaceMesh(m: VoxelModel) {
-  const positions: number[] = [], indices: number[] = [];
+export function surfaceMesh(m: VoxelModel, quads?: number) {
+  const positions = quads === undefined ? [] : new Float32Array(quads * 12);
+  const indices = quads === undefined ? [] : quads * 4 <= 65535 ? new Uint16Array(quads * 6) : new Uint32Array(quads * 6);
+  let position = 0, index = 0;
   const origin = [-m.width / 2, -0.5, -m.depth / 2], p = [0, 0, 0];
   return {
     quad({ d, sign, layer, i, j, w, h }: Face) {
-      const u = (d + 1) % 3, v = (d + 2) % 3, first = positions.length / 3;
+      const u = (d + 1) % 3, v = (d + 2) % 3, first = position / 3;
       p[d] = origin[d] + layer + Number(sign > 0);
       for (let k = 0; k < 4; k++) {
         p[u] = origin[u] + i + (k === 1 || k === 2 ? w : 0);
         p[v] = origin[v] + j + (k >= 2 ? h : 0);
-        positions.push(p[0], p[1], p[2]);
+        positions[position++] = p[0]; positions[position++] = p[1]; positions[position++] = p[2];
       }
       const b = first + (sign > 0 ? 1 : 3), c = first + 2, e = first + (sign > 0 ? 3 : 1);
-      indices.push(first, b, c, first, c, e);
+      indices[index++] = first; indices[index++] = b; indices[index++] = c;
+      indices[index++] = first; indices[index++] = c; indices[index++] = e;
     },
     finish() {
       const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-      const index = positions.length / 3 <= 65535 ? new Uint16Array(indices) : new Uint32Array(indices);
-      geometry.setIndex(new THREE.BufferAttribute(index, 1));
+      geometry.setAttribute("position", new THREE.BufferAttribute(positions instanceof Float32Array ? positions : new Float32Array(positions), 3));
+      const elements = Array.isArray(indices) ? positions.length / 3 <= 65535 ? new Uint16Array(indices) : new Uint32Array(indices) : indices;
+      geometry.setIndex(new THREE.BufferAttribute(elements, 1));
       return geometry;
     },
   };

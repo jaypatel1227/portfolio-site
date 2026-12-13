@@ -70,3 +70,13 @@ void it("preserves the established seed's voxel artwork", () => {
   ];
   for (const [generate, hash] of snapshots) assert.equal(createHash("sha256").update(generate(2026).cells).digest("hex"), hash);
 });
+
+void it("preserves the bounded canopy generator across different branch layouts", () => {
+  const snapshots = [
+    [0, "9bf9693c3ca307206dade1b9e45b9fc77d5df1d060f0924789dcbd03fa866ed4"],
+    [1, "0e4f41659615b127a52d8911b6d0f06774a60c2047941c13d02a080c2afa8dc1"],
+    [42, "0f55255f439314bc405931808c963582fba1ff98079af6f5357a13f9e90959d5"],
+    [123456, "e267fca983f0392bf5642eab81407525dbec25a7ec6fc6df9d64810585887a73"],
+  ];
+  for (const [seed, hash] of snapshots) assert.equal(createHash("sha256").update(greatTree(seed).cells).digest("hex"), hash);
+});

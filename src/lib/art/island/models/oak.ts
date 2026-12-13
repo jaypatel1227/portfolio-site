@@ -1,5 +1,5 @@
 import { random } from "../math";
-import { fill, model, type VoxelModel } from "../voxel/grid";
+import { model, type VoxelModel } from "../voxel/grid";
 
 export function greatTree(seed: number): VoxelModel {
   const m = model(87, 83, 75);
@@ -23,7 +23,7 @@ export function greatTree(seed: number): VoxelModel {
       }).filter(limb => limb.branch || limb.dy2 < 1.13),
     };
   });
-  fill(m, (x, y, z) => {
+  const sample = (x: number, y: number, z: number): number => {
     const { bend, baseR, maxR2, crownY, limbs: active } = layers[y];
     if (y < 65) {
       const dx = x - bend;
@@ -54,6 +54,36 @@ export function greatTree(seed: number): VoxelModel {
       }
     }
     return 0;
-  });
+  };
+  // Skip empty space, but sample occupied layers in their original order.
+  // Conservative bounds include every root, branch and canopy lobe.
+  const halfX = (m.width - 1) / 2, halfZ = (m.depth - 1) / 2;
+  for (let y = 0; y < m.height; y++) {
+    const layer = layers[y];
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    const include = (x: number, z: number, rx: number, rz: number) => {
+      minX = Math.min(minX, x - rx); maxX = Math.max(maxX, x + rx);
+      minZ = Math.min(minZ, z - rz); maxZ = Math.max(maxZ, z + rz);
+    };
+    if (y < 65) {
+      const radius = Math.min(16, Math.sqrt(layer.maxR2));
+      include(layer.bend, 0, radius, radius);
+    }
+    if (y >= 51 && layer.crownY < 1) include(-4, -2, 21, 17);
+    for (const limb of layer.limbs) {
+      if (limb.branch) {
+        const radius = Math.sqrt(limb.radius);
+        include(limb.bx - limb.offset, limb.bz, radius, radius);
+      }
+      if (limb.dy2 < 1.13) {
+        const radius = Math.sqrt(1.13 - limb.dy2);
+        include(limb.x, limb.z, 16 * radius, 14 * radius);
+      }
+    }
+    const left = Math.max(-halfX, Math.floor(minX)), right = Math.min(halfX, Math.ceil(maxX));
+    const front = Math.max(-halfZ, Math.floor(minZ)), back = Math.min(halfZ, Math.ceil(maxZ));
+    for (let z = front; z <= back; z++) for (let x = left; x <= right; x++)
+      m.cells[(y * m.depth + z + halfZ) * m.width + x + halfX] = sample(x, y, z);
+  }
   return m;
 }
