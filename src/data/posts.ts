@@ -3,6 +3,12 @@ import type { PostFrontmatter } from "./site";
 const byUrl = new Intl.Collator("en", { numeric: true });
 const humanRank = { high: 3, medium: 2, low: 1 } as const;
 
+export function uniqueArchiveTags(tags: string[]) {
+  const first = new Map<string, string>();
+  for (const tag of tags) if (!first.has(tag.toLowerCase())) first.set(tag.toLowerCase(), tag);
+  return Array.from(first.values()).sort((a, b) => a.localeCompare(b, "en"));
+}
+
 export function isHumanRating(value: string | null | undefined): value is keyof typeof humanRank {
   return value === "high" || value === "medium" || value === "low";
 }
@@ -26,7 +32,7 @@ export function filterArchivePosts<T extends ArchivePost>(
   return posts.filter(({ frontmatter }) => {
     const { title, description, tags = [] } = frontmatter;
     if (human && frontmatter.human !== human) return false;
-    if (tag && !tags.includes(tag)) return false;
+    if (tag && !tags.some((entry) => entry.toLowerCase() === tag.toLowerCase())) return false;
     if (terms.length === 0) return true;
     const text = [title, description, ...tags].join(" ").toLowerCase();
     return terms.every((term) => text.includes(term));

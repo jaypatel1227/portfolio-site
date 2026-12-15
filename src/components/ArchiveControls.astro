@@ -28,7 +28,7 @@ const { tags } = Astro.props;
       {["", ...tags].map((tag) => (
         <label>
           <input class="sr-only" type="radio" name="tag" value={tag} checked={tag === ""} />
-          <span>{tag.toLowerCase() || "all tags"}</span>
+          <span>{tag || "all tags"}</span>
         </label>
       ))}
     </fieldset>
@@ -85,7 +85,7 @@ const { tags } = Astro.props;
     }
     const initialTag = query.get("tag") ?? "";
     for (const input of form.querySelectorAll<HTMLInputElement>('[name="tag"]')) {
-      if (input.value === initialTag) input.checked = true;
+      if (input.value.toLowerCase() === initialTag.toLowerCase()) input.checked = true;
     }
 
     let lastSort = "newest";
@@ -137,6 +137,8 @@ const { tags } = Astro.props;
 </script>
 
 <style>
+  .archive-tags span { text-transform: none; }
+
   .archive-controls {
     margin-top: 1.5rem;
     color: var(--color-muted);

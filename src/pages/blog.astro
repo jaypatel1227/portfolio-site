@@ -1,5 +1,9 @@
 ---
 import BlogIndex from "../components/BlogIndex.astro";
+import { cacheBlogResponse } from "../data/blog-store";
+
+export const prerender = false;
+cacheBlogResponse(Astro.response.headers);
 ---
 
 <BlogIndex view="recent" />

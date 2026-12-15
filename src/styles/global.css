@@ -600,8 +600,52 @@ h1 {
   margin: 0 0 0.9em;
 }
 
+.prose ul, .prose ol {
+  padding-inline-start: 1.4em;
+  margin-block: 0 0.9em;
+}
+
+.prose ul { list-style: disc; }
+.prose ol { list-style: decimal; }
+
+.prose blockquote {
+  border-inline-start: 2px solid var(--color-line);
+  padding-inline-start: 0.75em;
+  margin-block-end: 0.9em;
+}
+
+.prose pre, .prose code {
+  font-family: ui-monospace, monospace;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.prose pre, .prose .table-scroll {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  margin-block-end: 0.9em;
+}
+
+.prose pre {
+  white-space: pre;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-line);
+}
+
+.prose :is(th, td) {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.prose th { background: var(--color-line); }
+
 .prose a {
   text-decoration: underline;
+}
+
+.prose .section-link {
+  color: var(--color-muted);
+  font-size: 0.75em;
 }
 
 .prose h2,
@@ -613,10 +657,12 @@ h1 {
 
 .prose h2 {
   font-size: 1.6rem;
+  margin-top: 2.5rem;
 }
 
 .prose h3 {
   font-size: 1.35rem;
+  margin-top: 1.25rem;
 }
 
 .name-dot {

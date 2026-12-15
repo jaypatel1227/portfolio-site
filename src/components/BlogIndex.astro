@@ -2,8 +2,8 @@
 import Base from "../layouts/Base.astro";
 import ArchiveControls from "./ArchiveControls.astro";
 import PostHuman from "./PostHuman.astro";
-import { groupPostsByYear } from "../data/posts";
-import type { PostFrontmatter } from "../data/site";
+import { groupPostsByYear, uniqueArchiveTags } from "../data/posts";
+import { listPosts } from "../data/blog-store";
 
 const description =
   "Notes from Jay Patel - software, AI, and whatever I'm figuring out in public.";
@@ -14,17 +14,12 @@ interface Props {
 
 const { view } = Astro.props;
 const all = view === "all";
-const posts = Object.values(
-  import.meta.glob<{ frontmatter: PostFrontmatter; url?: string }>(
-    "../pages/posts/*.{md,mdx}",
-    { eager: true },
-  ),
-);
+const posts = await listPosts();
 const years = groupPostsByYear(posts, all ? undefined : 5);
-const count = posts.filter(({ url }) => url).length;
-const tags = [...new Set(
+const count = posts.length;
+const tags = uniqueArchiveTags(
   [...years.values()].flatMap((entries) => entries.flatMap(({ frontmatter }) => frontmatter.tags ?? [])),
-)].sort((a, b) => a.localeCompare(b, "en"));
+);
 const dateLabel = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",

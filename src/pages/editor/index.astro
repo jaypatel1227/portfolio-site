@@ -1,0 +1,546 @@
+---
+import "../../styles/global.css";
+import { formatDate, site } from "../../data/site";
+import PostHuman from "../../components/PostHuman.astro";
+import { validateFrontmatter, serializePost } from "../../data/blog-markdown";
+import { isPostSlug } from "../../data/blog-store";
+import { initialVersion } from "../../data/blog-revision";
+import { editorCredentials, finishSignIn, isSignedIn } from "../../lib/blog-editor/access";
+import { editorCookie, editorCookieOptions, editorPath } from "../../lib/blog-editor/auth";
+import {
+  publishingStore, editorPost, listEditorPosts, importLegacyPosts,
+  changePost, slugFromTitle,
+} from "../../lib/blog-editor/publishing";
+
+export const prerender = false;
+
+const credentials = editorCredentials(Astro.url);
+const signedIn = isSignedIn(Astro.cookies, credentials);
+const redirect = (path: string) => new Response(null, { status: 303, headers: { Location: path } });
+const postLink = (slug: string) => `${editorPath}?post=${encodeURIComponent(slug)}`;
+const notify = Astro.url.searchParams.get("status");
+const announcements = new Map([
+  ["draft", "draft saved."], ["published", "post published."],
+  ["unpublished", "post unpublished. the draft is still here."], ["deleted", "post deleted."],
+  ["discarded", "private revision discarded. the live post did not change."],
+]);
+let notice = notify ? announcements.get(notify) : undefined;
+let error = "";
+const denied = !signedIn && notify === "not-allowed";
+let slug = signedIn ? Astro.url.searchParams.get("post") ?? "" : "";
+const emptyFields = {
+  title: "", description: "", pubDate: new Date().toISOString().slice(0, 10),
+  tags: "", human: "", author: "", imageUrl: "", imageAlt: "", markdown: "",
+};
+let fields = emptyFields;
+let selected: Awaited<ReturnType<typeof editorPost>> = null;
+let entries: Awaited<ReturnType<typeof listEditorPosts>> = [];
+
+if (!credentials) Astro.response.status = 503;
+else if (denied) Astro.response.status = 403;
+if (Astro.request.method === "POST") {
+  if (!credentials) return new Response("Editor unavailable", { status: 503 });
+  const form = await Astro.request.formData();
+  const field = (name: string) => {
+    const value = form.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  const action = field("action");
+  if (import.meta.env.DEV && !credentials.oauth && action === "demo-sign-in") {
+    const identity = field("identity");
+    if (identity !== "owner" && identity !== "other") return new Response("Unknown identity", { status: 400 });
+    return finishSignIn(Astro.cookies, credentials, identity === "owner" ? credentials.allowedId : undefined);
+  }
+  if (!signedIn) return new Response("Sign in first", { status: 401 });
+  const asyncSave = Astro.request.headers.get("Accept") === "application/json";
+  const writeResult = (location: string) => asyncSave ? Response.json({ location }) : redirect(location);
+  const conflict = () => new Response("This post changed in another tab. Your text is still here.", { status: 409 });
+  if (action === "logout") {
+    Astro.cookies.delete(editorCookie, editorCookieOptions);
+    return redirect(editorPath);
+  } else {
+    const store = publishingStore();
+    if (action === "import") {
+      const count = await importLegacyPosts(store);
+      return redirect(`${editorPath}?imported=${count}`);
+    }
+    slug = field("post");
+    const version = field("version");
+    if (slug && !isPostSlug(slug)) return new Response("Invalid post", { status: 400 });
+    selected = slug ? await editorPost(store, slug) : null;
+    if (slug && !selected) return conflict();
+    if (action === "delete" || action === "unpublish" || action === "discard") {
+      if (!selected || (action === "discard" && !(selected.isPublished && selected.hasDraft))) return conflict();
+      if (!await changePost(store, slug, version, { kind: action })) return conflict();
+      if (action === "delete") return writeResult(editorPath + "?status=deleted");
+      return writeResult(`${postLink(slug)}&status=${action === "discard" ? "discarded" : "unpublished"}`);
+    }
+    if (action !== "draft" && action !== "publish") return new Response("Unknown action", { status: 400 });
+    fields = {
+      title: field("title"), description: field("description"), pubDate: field("pubDate"),
+      author: field("author"), human: field("human"), tags: field("tags"),
+      imageUrl: field("imageUrl"), imageAlt: field("imageAlt"), markdown: field("markdown"),
+    };
+    const nextSlug = slug || slugFromTitle(fields.title);
+    if (!isPostSlug(nextSlug)) error = "use a title that makes a valid post url.";
+    else if (fields.markdown.length > 100_000) error = "keep the markdown under 100,000 characters.";
+    else if (action === "publish" && !fields.markdown.trim()) error = "write something before publishing.";
+    if (!error && !slug && await editorPost(store, nextSlug)) return conflict();
+    if (!error) {
+      let frontmatter;
+      try {
+        frontmatter = validateFrontmatter({
+          ...fields,
+          tags: fields.tags.split(","),
+          image: fields.imageUrl || fields.imageAlt ? { url: fields.imageUrl, alt: fields.imageAlt } : undefined,
+          updatedDate: selected?.isPublished ? new Date().toISOString() : selected?.frontmatter.updatedDate,
+        }, action === "draft");
+      } catch (err) {
+        error = err instanceof Error ? err.message : "check the post details.";
+      }
+      if (frontmatter) {
+        const source = serializePost(frontmatter, fields.markdown);
+        if (await changePost(store, nextSlug, version, { kind: action, source })) {
+          return writeResult(`${postLink(nextSlug)}&status=${action === "publish" ? "published" : "draft"}`);
+        }
+        return conflict();
+      }
+    }
+    if (asyncSave) return new Response(error, { status: 400 });
+    Astro.response.status = 400;
+  }
+}
+
+if (signedIn) {
+  entries = await listEditorPosts(publishingStore());
+  entries.sort((a, b) => Date.parse(String(b.frontmatter.pubDate)) - Date.parse(String(a.frontmatter.pubDate))
+    || b.slug.localeCompare(a.slug, "en", { numeric: true }));
+  if (Astro.request.method === "GET" && slug) {
+    selected = entries.find((post) => post.slug === slug) ?? null;
+    if (selected) {
+      const data = selected.frontmatter;
+      fields = {
+        title: data.title, description: data.description, pubDate: String(data.pubDate),
+        author: data.author ?? "", human: data.human ?? "", tags: data.tags?.join(", ") ?? "",
+        imageUrl: data.image?.url ?? "", imageAlt: data.image?.alt ?? "", markdown: selected.markdown,
+      };
+    } else {
+      Astro.response.status = 404;
+      error = "post not found.";
+      slug = "";
+    }
+  }
+  const imported = Astro.url.searchParams.get("imported");
+  if (imported && /^\d+$/.test(imported)) notice = imported === "0" ? "no posts to import." : `imported ${imported} posts.`;
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="same-origin" />
+    <title>write · jaypa.tel</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="wordmark" href="/">jaypa.tel</a>
+      <a href="/">view site</a>
+    </header>
+    <main class="site-main">
+      <section class="editor">
+        {error && <p class="notice" role="alert">{error}</p>}
+        {notice && <p class="notice" role="status">{notice}</p>}
+        {!credentials ? (
+          <p>the editor isn't configured.</p>
+        ) : denied ? (
+          <div class="editor-ui"><h1>Not allowed</h1><p>Only the owner's GitHub account can access this editor.</p><a href={editorPath}>Back to sign in</a></div>
+        ) : !signedIn ? (
+          <div class="editor-ui login">
+            <h1>Private blog editor</h1>
+            {credentials.oauth ? <a href={editorPath + "/auth/start"}>Sign in with GitHub</a> : (
+              <form method="post" class="login">
+                <input type="hidden" name="action" value="demo-sign-in" />
+                <p>Local demo · uses sample data only</p>
+                <button name="identity" value="owner">Try as Jay</button>
+                <button name="identity" value="other">Try as another identity</button>
+              </form>
+            )}
+          </div>
+        ) : (
+          <>
+            <div class="toolbar editor-ui">
+              <a href={editorPath} data-switch>New post</a>
+              <form method="post">
+                <button name="action" value="import">import existing posts</button>
+                <button name="action" value="logout">sign out</button>
+              </form>
+            </div>
+            <div class="workspace">
+              <details class="post-list-panel editor-ui">
+                <summary>Posts ({entries.length})</summary>
+                <nav aria-label="posts">
+                <ul>
+                  {entries.map((entry) => (
+                    <li>
+                      <a href={postLink(entry.slug)} data-switch aria-current={entry.slug === slug ? "page" : undefined}>{entry.frontmatter.title}</a>
+                      <small>{entry.isPublished ? entry.hasDraft ? "live + draft" : "live" : "draft"}</small>
+                    </li>
+                  ))}
+                </ul>
+                </nav>
+              </details>
+              <div>
+                <div class="toolbar editing editor-ui">
+                  <h2>{slug ? "Edit post" : "New post"}</h2>
+                  {selected?.isPublished && <a href={selected.url}>view live post</a>}
+                </div>
+                <form class="post-form" method="post" data-public-path={selected?.url ?? "/posts/draft"} data-default-author={site.author}>
+                  <input type="hidden" name="post" value={slug} />
+                  <input type="hidden" name="version" value={selected?.version ?? initialVersion} />
+                  <label class="editor-ui title">Title <input name="title" value={fields.title} maxlength="200" required /></label>
+                  <div class="composition">
+                    <label class="editor-ui">Markdown <textarea name="markdown" rows="15" maxlength="100000">{fields.markdown}</textarea><small data-count></small></label>
+                    <section class="preview" data-preview-url={editorPath + "/preview"} aria-label="live preview">
+                      <div class="preview-label toolbar editor-ui"><h2>Live preview</h2><button type="button" data-reader aria-pressed="false">Reader preview</button></div>
+                      <article class="post" tabindex="0" aria-label="Scrollable post preview">
+                        <header class="post-header">
+                          <p class="eyebrow"><a href="/blog" target="_blank" rel="noopener">blog</a></p>
+                          <h1 data-preview-title>{fields.title.toLowerCase()}</h1>
+                          <p class="post-meta">
+                            <span data-preview-author>{(fields.author || site.author).toLowerCase()}</span>
+                            <span aria-hidden="true">/</span>
+                            <time data-preview-date>{Number.isFinite(Date.parse(fields.pubDate)) ? formatDate(fields.pubDate) : ""}</time>
+                            {selected?.frontmatter.updatedDate && <span> / updated {formatDate(selected.frontmatter.updatedDate)}</span>}
+                            {(["low", "medium", "high"] as const).map((rating) => (
+                              <span data-preview-rating={rating} hidden={fields.human !== rating}> / <PostHuman human={rating} /></span>
+                            ))}
+                          </p>
+                        </header>
+                        <div class="prose" data-preview><p>start writing to see a preview.</p></div>
+                      </article>
+                    </section>
+                  </div>
+                  <details class="editor-ui settings" open={!!error}>
+                    <summary>Post settings</summary>
+                    <label>Description <textarea name="description" rows="2" maxlength="500">{fields.description}</textarea></label>
+                  <div class="fields">
+                    <label>publish date <input name="pubDate" value={fields.pubDate} placeholder="yyyy-mm-dd" required /></label>
+                    <label>human rating <select name="human">
+                      {["", "low", "medium", "high"].map((rating) => <option value={rating} selected={fields.human === rating}>{rating || "none"}</option>)}
+                    </select></label>
+                    <label>tags (comma-separated) <input name="tags" value={fields.tags} /></label>
+                  </div>
+                    <label>author <input name="author" value={fields.author} /></label>
+                    <label>image url <input name="imageUrl" value={fields.imageUrl} /></label>
+                    <label>image alt text <input name="imageAlt" value={fields.imageAlt} /></label>
+                  </details>
+                  <div class="actions editor-ui save-bar">
+                    <button name="action" value="draft">Save draft</button>
+                    <button name="action" value="publish">{selected?.isPublished ? "Publish changes" : "Publish post"}</button>
+                    <p data-save-message aria-live="polite"></p>
+                    <div class="recovery" hidden>
+                      <a href={editorPath} target="_blank" rel="noopener" data-sign-in hidden>Sign in again</a>
+                      <button type="button" data-copy hidden>Copy my text</button>
+                      <button type="button" data-reload hidden>Reload latest</button>
+                    </div>
+                  </div>
+                </form>
+                {selected && (
+                  <form method="post" class="actions manage editor-ui">
+                    <input type="hidden" name="post" value={slug} />
+                    <input type="hidden" name="version" value={selected.version} />
+                    {selected.isPublished && selected.hasDraft && <button name="action" value="discard">Discard revision</button>}
+                    {selected.isPublished && <button name="action" value="unpublish">unpublish</button>}
+                    <button name="action" value="delete">delete</button>
+                  </form>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+    </main>
+  </body>
+</html>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>(".post-form");
+  const markdown = form?.querySelector<HTMLTextAreaElement>('textarea[name="markdown"]');
+  const title = form?.querySelector<HTMLInputElement>('input[name="title"]');
+  const heading = document.querySelector<HTMLElement>("[data-preview-title]");
+  const preview = document.querySelector<HTMLElement>("[data-preview]");
+  const previewURL = document.querySelector<HTMLElement>("[data-preview-url]")?.dataset.previewUrl;
+  const message = document.querySelector<HTMLElement>("[data-save-message]");
+  const recovery = document.querySelector<HTMLElement>(".recovery");
+  const signIn = document.querySelector<HTMLElement>("[data-sign-in]");
+  const copy = document.querySelector<HTMLButtonElement>("[data-copy]");
+  const reload = document.querySelector<HTMLButtonElement>("[data-reload]");
+  const count = document.querySelector<HTMLElement>("[data-count]");
+  const reader = document.querySelector<HTMLButtonElement>("[data-reader]");
+  let timer: number | undefined;
+  let request: AbortController | undefined;
+
+  function schedulePreview() {
+    if (!form || !markdown || !preview || !previewURL || !title || !heading) return;
+    heading.textContent = title.value.toLowerCase();
+    const data = new FormData(form);
+    const author = document.querySelector("[data-preview-author]");
+    const date = document.querySelector("[data-preview-date]");
+    if (author) author.textContent = (String(data.get("author")).trim() || form?.dataset.defaultAuthor || "").toLowerCase();
+    const dateInput = new Date(String(data.get("pubDate")));
+    if (date) date.textContent = Number.isFinite(dateInput.getTime())
+      ? new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(dateInput)
+      : "";
+    for (const rating of document.querySelectorAll<HTMLElement>("[data-preview-rating]")) {
+      rating.hidden = rating.dataset.previewRating !== data.get("human");
+    }
+    window.clearTimeout(timer);
+    request?.abort();
+    const source = markdown.value;
+    if (count) count.textContent = `${source.trim() ? source.trim().split(/\s+/).length : 0} words · ${source.length.toLocaleString()} / 100,000 characters`;
+    if (!source.trim()) {
+      preview.textContent = "start writing to see a preview.";
+      return;
+    }
+    const update = new AbortController();
+    request = update;
+    timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(previewURL, {
+          method: "POST", body: source, signal: update.signal,
+        });
+        if (!response.ok) throw new Error();
+        const html = await response.text();
+        if (update.signal.aborted) return;
+        preview.innerHTML = html;
+        const base = new URL(form.dataset.publicPath ?? "/blog", location.origin);
+        for (const node of preview.querySelectorAll<HTMLImageElement>("img[src]")) {
+          node.src = new URL(node.getAttribute("src") ?? "", base).href;
+        }
+        for (const link of preview.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+          const href = link.getAttribute("href") ?? "";
+          if (href.startsWith("#")) continue;
+          link.href = new URL(href, base).href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+        }
+      } catch {
+        if (!update.signal.aborted) preview.textContent = "preview unavailable.";
+      }
+    }, 220);
+  }
+
+  reader?.addEventListener("click", () => {
+    const expanded = form?.classList.toggle("reader");
+    reader.setAttribute("aria-pressed", String(expanded));
+    reader.textContent = expanded ? "Split preview" : "Reader preview";
+  });
+  preview?.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const href = event.target.closest("a")?.getAttribute("href");
+    if (!href?.startsWith("#")) return;
+    const destination = Array.from(preview.querySelectorAll<HTMLElement>("[id]"))
+      .find((node) => new URL("#" + node.id, location.href).hash === new URL(href, location.href).hash);
+    if (!destination) return;
+    event.preventDefault();
+    const pane = preview.closest(".post");
+    if (pane) pane.scrollTop += destination.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    destination.tabIndex = -1;
+    destination.focus({ preventScroll: true });
+  });
+  if (form && message && recovery && signIn && copy && reload) {
+    const controls = Array.from(form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+      "input:not([type=hidden]), select, textarea",
+    ));
+    const snapshot = () => Object.fromEntries(controls.map((control) => [control.name, control.value]));
+    const base = JSON.stringify(snapshot());
+    const data = new FormData(form);
+    const prefix = `blog-editor:${data.get("post") || "new"}:`;
+    const version = String(data.get("version"));
+    const key = `${prefix}${version}:${crypto.randomUUID()}`;
+    let dirty = false;
+    let busy = false;
+    let restoredKey: string | undefined;
+    let older: { fields: Record<string, string> } | undefined;
+    let recoveryMode: "sign-in" | "conflict" | undefined;
+    const show = (text: string, action?: "sign-in" | "conflict") => {
+      message.textContent = text;
+      recoveryMode = action;
+      recovery.hidden = !action;
+      signIn.hidden = action !== "sign-in";
+      copy.hidden = reload.hidden = action !== "conflict";
+    };
+    try {
+      const records = Object.keys(localStorage).filter((item) => item.startsWith(prefix))
+        .map((item) => ({ key: item, ...JSON.parse(localStorage.getItem(item) ?? "null") }))
+        .filter((item) => item.fields && Number.isFinite(item.time))
+        .sort((a, b) => b.time - a.time);
+      const saved = records.find((item) => item.version === version);
+      if (saved) {
+        restoredKey = saved.key;
+        for (const control of controls) {
+          if (typeof saved.fields[control.name] === "string") control.value = saved.fields[control.name];
+        }
+        dirty = JSON.stringify(snapshot()) !== base;
+        show("Unsaved writing restored from this browser.");
+      } else if (records.length) {
+        older = records[0];
+        show("Unsaved writing from an older version is still on this device. Copy it before editing the latest version.", "conflict");
+      }
+    } catch {
+      show("Local draft recovery is unavailable in this browser.");
+    }
+    const persist = () => {
+      const fields = snapshot();
+      dirty = JSON.stringify(fields) !== base;
+      try {
+        if (dirty) localStorage.setItem(key, JSON.stringify({ version, fields, time: Date.now() }));
+        else localStorage.removeItem(key);
+        return true;
+      } catch {
+        show("Local recovery is unavailable. Keep this tab open until you save.");
+        return false;
+      }
+    };
+    form.addEventListener("input", () => {
+      if (persist() && !recoveryMode) show(dirty ? "Unsaved changes" : "");
+      schedulePreview();
+    });
+    window.addEventListener("beforeunload", (event) => {
+      if (!dirty) return;
+      event.preventDefault();
+      event.returnValue = "";
+    });
+    for (const link of document.querySelectorAll("[data-switch]")) {
+      link.addEventListener("click", (event) => {
+        if (!dirty || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (!persist() || !confirm("Switch posts? Your unsaved writing will stay in this browser.")) {
+          event.preventDefault();
+        } else {
+          dirty = false;
+        }
+      });
+    }
+    copy.addEventListener("click", async () => {
+      const fields = older?.fields ?? snapshot();
+      try {
+        await navigator.clipboard.writeText(`${fields.title}\n\n${fields.markdown}`);
+        message.textContent = "Title and Markdown copied.";
+      } catch {
+        message.textContent = "Clipboard unavailable. Copy your text manually.";
+        markdown?.focus();
+        markdown?.select();
+      }
+    });
+    reload.addEventListener("click", () => {
+      if (dirty && (!persist() || !confirm("Load the latest version? Your text will remain available to copy."))) return;
+      dirty = false;
+      location.reload();
+    });
+    async function save(event: SubmitEvent) {
+      event.preventDefault();
+      const target = event.currentTarget;
+      const submitter = event.submitter;
+      if (busy || !(target instanceof HTMLFormElement) || !(submitter instanceof HTMLButtonElement)) return;
+      if (target !== form && !confirm(`${submitter.textContent?.trim()}?`)) return;
+      if (target !== form && dirty && !confirm("Continue without saving the writing in this form?")) return;
+      const body = new FormData(target, submitter);
+      persist();
+      busy = true;
+      show("Saving…");
+      for (const control of controls) control.disabled = true;
+      try {
+        const response = await fetch(location.pathname, { method: "POST", body, headers: { Accept: "application/json" } });
+        if (response.status === 401) {
+          show("Signed out — sign in again, then retry here.", "sign-in");
+        } else if (response.status === 409) {
+          older = undefined;
+          show(await response.text(), "conflict");
+        } else if (!response.ok) {
+          show(response.status === 400 ? await response.text() : "Could not save. Your writing is still here.");
+          form?.querySelector<HTMLDetailsElement>(".settings")?.setAttribute("open", "");
+        } else {
+          const result = await response.json();
+          try {
+            if (target === form || submitter.value === "discard") {
+              localStorage.removeItem(key);
+              if (restoredKey) localStorage.removeItem(restoredKey);
+            }
+          } catch { /* browser storage may be disabled */ }
+          dirty = false;
+          location.assign(result.location);
+        }
+      } catch {
+        show("Could not save. Your writing is still here.");
+      } finally {
+        busy = false;
+        for (const control of controls) control.disabled = false;
+      }
+    }
+    form.addEventListener("submit", save);
+    document.addEventListener("keydown", (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
+      event.preventDefault();
+      const draft = form.querySelector<HTMLButtonElement>('button[value="draft"]');
+      if (draft) form.requestSubmit(draft);
+    });
+    document.querySelector(".manage")?.addEventListener("submit", (event) => void save(event as SubmitEvent));
+  }
+  schedulePreview();
+</script>
+
+<style>
+  .site-main { max-width: 100rem; padding-top: 0.75rem; }
+  .editor { width: 100%; }
+  .editor-ui { font: 400 1rem/1.45 system-ui, sans-serif; text-transform: none; letter-spacing: normal; }
+  .editor-ui h1, .editor-ui h2 { font-size: 1.2rem; font-weight: 600; letter-spacing: normal; }
+  .notice { margin-block: 1rem; color: var(--color-accent); }
+  .toolbar, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+  .toolbar { justify-content: space-between; }
+  .toolbar:not(.editing), .manage { border-block: 1px solid var(--color-line); padding-block: 0.5rem; margin-block: 0.5rem; }
+  .workspace, .composition, .fields { display: grid; gap: 1rem; }
+  .workspace > *, .composition > *, .post-form > * { min-width: 0; }
+  .fields { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+  .composition { align-items: start; }
+  .post-list-panel { min-width: 0; }
+  .post-list-panel nav { max-height: 21rem; overflow: auto; }
+  @media (min-width: 52rem) {
+    .workspace { grid-template-columns: 8rem minmax(0, 1fr); }
+    .composition { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  }
+  nav li { display: grid; gap: 0.15rem; padding-block: 0.35rem; }
+  small { color: var(--color-muted); }
+  nav a[aria-current] { color: var(--color-accent); }
+  .login, .post-form, label { display: grid; gap: 0.5rem; }
+  .login { max-width: 25rem; margin-block-start: 1rem; }
+  .post-form { margin-block-start: 0.75rem; gap: 0.8rem; }
+  input:not([type="hidden"]), textarea, select, button {
+    min-width: 0;
+    color: var(--color-ink);
+    background: var(--color-paper);
+    border: 1px solid #726656;
+    border-radius: 0.25rem;
+    padding: 0.45rem 0.55rem;
+  }
+  input, textarea { font-family: ui-monospace, monospace; text-transform: none; }
+  .title input { font: 600 1.2rem/1.4 system-ui, sans-serif; }
+  textarea { width: 100%; resize: vertical; }
+  .composition textarea, .preview article { block-size: clamp(20rem, 60dvh, 48rem); }
+  .composition textarea { overflow: auto; resize: none; }
+  summary, button { cursor: pointer; }
+  button { color: var(--color-accent); justify-self: start; }
+  button:hover { border-color: var(--color-accent); }
+  details label { margin-block-start: 0.5rem; }
+  .preview-label { margin-bottom: 0.5rem; }
+  .preview article { border: 1px solid var(--color-line); padding: 0.8rem; overflow: auto; }
+  .reader .composition { grid-template-columns: minmax(0, 1fr); }
+  .reader .composition > label { display: none; }
+  .reader .post { margin-inline: auto; }
+  .save-bar { background: var(--color-paper); border-top: 1px solid var(--color-line); padding-block: 0.5rem; }
+  .save-bar { position: fixed; inset: auto 0 0; padding-inline: clamp(1rem, 5vw, 5rem); z-index: 2; }
+  .site-main { padding-bottom: 8rem; }
+  [data-save-message]:empty { display: none; }
+</style>
