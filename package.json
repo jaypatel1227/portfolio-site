@@ -4,10 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=.env node_modules/astro/bin/astro.mjs dev",
-    "dev:blobs": "bun editor/dev-blobs.ts",
-    "dev:editor": "node --env-file-if-exists=.env node_modules/astro/bin/astro.mjs dev --root editor --host 0.0.0.0 --port 4322",
+    "dev:blobs": "bun src/data/dev-blog-blobs.ts",
     "build": "astro build",
-    "build:editor": "astro build --root editor",
     "preview": "astro preview",
     "astro": "astro"
   },

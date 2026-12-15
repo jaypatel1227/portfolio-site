@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const editorCookie = "__Host-blog_editor";
+export const editorPath = "/editor";
+export const editorCallbackPath = editorPath + "/auth/callback";
 export const editorCookieOptions = {
   path: "/",
   httpOnly: true,

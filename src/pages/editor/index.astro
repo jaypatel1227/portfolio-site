@@ -1,25 +1,23 @@
 ---
-import "../../../src/styles/global.css";
-import { getSecret } from "astro:env/server";
-import { formatDate, site } from "../../../src/data/site";
-import PostHuman from "../../../src/components/PostHuman.astro";
-import { validateFrontmatter, serializePost } from "../../../src/data/blog-markdown";
-import { isPostSlug } from "../../../src/data/blog-store";
-import { initialVersion } from "../../../src/data/blog-revision";
-import { editorCredentials, finishSignIn, isLoopback, isSignedIn } from "../access";
-import { editorCookie, editorCookieOptions } from "../auth";
+import "../../styles/global.css";
+import { formatDate, site } from "../../data/site";
+import PostHuman from "../../components/PostHuman.astro";
+import { validateFrontmatter, serializePost } from "../../data/blog-markdown";
+import { isPostSlug } from "../../data/blog-store";
+import { initialVersion } from "../../data/blog-revision";
+import { editorCredentials, finishSignIn, isSignedIn } from "../../lib/blog-editor/access";
+import { editorCookie, editorCookieOptions, editorPath } from "../../lib/blog-editor/auth";
 import {
   publishingStore, editorPost, listEditorPosts, importLegacyPosts,
   changePost, slugFromTitle,
-} from "../publishing";
+} from "../../lib/blog-editor/publishing";
+
+export const prerender = false;
 
 const credentials = editorCredentials(Astro.url);
 const signedIn = isSignedIn(Astro.cookies, credentials);
 const redirect = (path: string) => new Response(null, { status: 303, headers: { Location: path } });
-const postLink = (slug: string) => `/?post=${encodeURIComponent(slug)}`;
-const publicURL = new URL(getSecret("PUBLIC_SITE_URL") ?? (import.meta.env.DEV ? "http://localhost:4321" : site.url));
-const readerOnly = import.meta.env.DEV && !isLoopback(Astro.url) && isLoopback(publicURL);
-const publicOrigin = readerOnly ? site.url : publicURL.origin;
+const postLink = (slug: string) => `${editorPath}?post=${encodeURIComponent(slug)}`;
 const notify = Astro.url.searchParams.get("status");
 const announcements = new Map([
   ["draft", "draft saved."], ["published", "post published."],
@@ -59,12 +57,12 @@ if (Astro.request.method === "POST") {
   const conflict = () => new Response("This post changed in another tab. Your text is still here.", { status: 409 });
   if (action === "logout") {
     Astro.cookies.delete(editorCookie, editorCookieOptions);
-    return redirect("/");
+    return redirect(editorPath);
   } else {
     const store = publishingStore();
     if (action === "import") {
       const count = await importLegacyPosts(store);
-      return redirect(`/?imported=${count}`);
+      return redirect(`${editorPath}?imported=${count}`);
     }
     slug = field("post");
     const version = field("version");
@@ -74,7 +72,7 @@ if (Astro.request.method === "POST") {
     if (action === "delete" || action === "unpublish" || action === "discard") {
       if (!selected || (action === "discard" && !(selected.isPublished && selected.hasDraft))) return conflict();
       if (!await changePost(store, slug, version, { kind: action })) return conflict();
-      if (action === "delete") return writeResult("/?status=deleted");
+      if (action === "delete") return writeResult(editorPath + "?status=deleted");
       return writeResult(`${postLink(slug)}&status=${action === "discard" ? "discarded" : "unpublished"}`);
     }
     if (action !== "draft" && action !== "publish") return new Response("Unknown action", { status: 400 });
@@ -149,7 +147,7 @@ if (signedIn) {
   <body>
     <header class="site-header">
       <a class="wordmark" href="/">jaypa.tel</a>
-      <a href={publicOrigin}>view site</a>
+      <a href="/">view site</a>
     </header>
     <main class="site-main">
       <section class="editor">
@@ -158,11 +156,11 @@ if (signedIn) {
         {!credentials ? (
           <p>the editor isn't configured.</p>
         ) : denied ? (
-          <div class="editor-ui"><h1>Not allowed</h1><p>Only the owner's GitHub account can access this editor.</p><a href="/">Back to sign in</a></div>
+          <div class="editor-ui"><h1>Not allowed</h1><p>Only the owner's GitHub account can access this editor.</p><a href={editorPath}>Back to sign in</a></div>
         ) : !signedIn ? (
           <div class="editor-ui login">
             <h1>Private blog editor</h1>
-            {credentials.oauth ? <a href="/auth/start">Sign in with GitHub</a> : (
+            {credentials.oauth ? <a href={editorPath + "/auth/start"}>Sign in with GitHub</a> : (
               <form method="post" class="login">
                 <input type="hidden" name="action" value="demo-sign-in" />
                 <p>Local demo · uses sample data only</p>
@@ -174,7 +172,7 @@ if (signedIn) {
         ) : (
           <>
             <div class="toolbar editor-ui">
-              <a href="/" data-switch>New post</a>
+              <a href={editorPath} data-switch>New post</a>
               <form method="post">
                 <button name="action" value="import">import existing posts</button>
                 <button name="action" value="logout">sign out</button>
@@ -197,7 +195,7 @@ if (signedIn) {
               <div>
                 <div class="toolbar editing editor-ui">
                   <h2>{slug ? "Edit post" : "New post"}</h2>
-                  {selected?.isPublished && !readerOnly && <a href={publicOrigin + selected.url}>view live post</a>}
+                  {selected?.isPublished && <a href={selected.url}>view live post</a>}
                 </div>
                 <form class="post-form" method="post" data-public-path={selected?.url ?? "/posts/draft"} data-default-author={site.author}>
                   <input type="hidden" name="post" value={slug} />
@@ -205,11 +203,11 @@ if (signedIn) {
                   <label class="editor-ui title">Title <input name="title" value={fields.title} maxlength="200" required /></label>
                   <div class="composition">
                     <label class="editor-ui">Markdown <textarea name="markdown" rows="15" maxlength="100000">{fields.markdown}</textarea><small data-count></small></label>
-                    <section class="preview" data-public-origin={publicOrigin} aria-label="live preview">
+                    <section class="preview" data-preview-url={editorPath + "/preview"} aria-label="live preview">
                       <div class="preview-label toolbar editor-ui"><h2>Live preview</h2><button type="button" data-reader aria-pressed="false">Reader preview</button></div>
                       <article class="post" tabindex="0" aria-label="Scrollable post preview">
                         <header class="post-header">
-                          <p class="eyebrow"><a href={publicOrigin + "/blog"} target="_blank" rel="noopener">blog</a></p>
+                          <p class="eyebrow"><a href="/blog" target="_blank" rel="noopener">blog</a></p>
                           <h1 data-preview-title>{fields.title.toLowerCase()}</h1>
                           <p class="post-meta">
                             <span data-preview-author>{(fields.author || site.author).toLowerCase()}</span>
@@ -244,7 +242,7 @@ if (signedIn) {
                     <button name="action" value="publish">{selected?.isPublished ? "Publish changes" : "Publish post"}</button>
                     <p data-save-message aria-live="polite"></p>
                     <div class="recovery" hidden>
-                      <a href="/" target="_blank" rel="noopener" data-sign-in hidden>Sign in again</a>
+                      <a href={editorPath} target="_blank" rel="noopener" data-sign-in hidden>Sign in again</a>
                       <button type="button" data-copy hidden>Copy my text</button>
                       <button type="button" data-reload hidden>Reload latest</button>
                     </div>
@@ -274,7 +272,7 @@ if (signedIn) {
   const title = form?.querySelector<HTMLInputElement>('input[name="title"]');
   const heading = document.querySelector<HTMLElement>("[data-preview-title]");
   const preview = document.querySelector<HTMLElement>("[data-preview]");
-  const origin = document.querySelector<HTMLElement>("[data-public-origin]")?.dataset.publicOrigin;
+  const previewURL = document.querySelector<HTMLElement>("[data-preview-url]")?.dataset.previewUrl;
   const message = document.querySelector<HTMLElement>("[data-save-message]");
   const recovery = document.querySelector<HTMLElement>(".recovery");
   const signIn = document.querySelector<HTMLElement>("[data-sign-in]");
@@ -286,7 +284,7 @@ if (signedIn) {
   let request: AbortController | undefined;
 
   function schedulePreview() {
-    if (!form || !markdown || !preview || !title || !heading) return;
+    if (!form || !markdown || !preview || !previewURL || !title || !heading) return;
     heading.textContent = title.value.toLowerCase();
     const data = new FormData(form);
     const author = document.querySelector("[data-preview-author]");
@@ -311,14 +309,14 @@ if (signedIn) {
     request = update;
     timer = window.setTimeout(async () => {
       try {
-        const response = await fetch("/preview", {
+        const response = await fetch(previewURL, {
           method: "POST", body: source, signal: update.signal,
         });
         if (!response.ok) throw new Error();
         const html = await response.text();
         if (update.signal.aborted) return;
         preview.innerHTML = html;
-        const base = new URL(form?.dataset.publicPath ?? "/blog", origin);
+        const base = new URL(form.dataset.publicPath ?? "/blog", location.origin);
         for (const node of preview.querySelectorAll<HTMLImageElement>("img[src]")) {
           node.src = new URL(node.getAttribute("src") ?? "", base).href;
         }

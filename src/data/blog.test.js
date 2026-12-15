@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { createEditorSession, editorSessionSeconds, hasEditorSession } from "../../editor/src/auth.ts";
-import { githubUserId, oauthVerifier, startOAuth } from "../../editor/src/github-oauth.ts";
+import { createEditorSession, editorCallbackPath, editorSessionSeconds, hasEditorSession } from "../lib/blog-editor/auth.ts";
+import { githubUserId, oauthVerifier, startOAuth } from "../lib/blog-editor/github-oauth.ts";
 import { parsePost, parsePublishedPost, renderMarkdown, serializePost } from "./blog-markdown.ts";
 import { filterArchivePosts, uniqueArchiveTags } from "./posts.ts";
 import { postCanonical } from "./site.ts";
@@ -41,9 +41,10 @@ void it("rejects expired and tampered editor sessions, including after changing 
 });
 
 void it("uses a verified OAuth state and PKCE to read the authenticated numeric GitHub ID", async () => {
-  const oauth = { clientId: "test", clientSecret: "test", redirectUri: "https://editor.example/auth/callback" };
+  const oauth = { clientId: "test", clientSecret: "test", redirectUri: "https://jaypa.tel" + editorCallbackPath };
   const { url, attempt } = startOAuth(oauth);
   assert.equal(url.searchParams.get("code_challenge_method"), "S256");
+  assert.equal(url.searchParams.get("redirect_uri"), "https://jaypa.tel/editor/auth/callback");
   const verifier = oauthVerifier(attempt, url.searchParams.get("state"));
   assert.ok(verifier);
   assert.equal(oauthVerifier(attempt, "X".repeat(43)), undefined);

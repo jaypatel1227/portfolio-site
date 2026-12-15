@@ -1,17 +1,13 @@
 import { getStore, type Store } from "@netlify/blobs";
-import { getSecret } from "astro:env/server";
-import { blogStoreName, localBlogStore } from "../../src/data/blog-blobs";
-import { legacyPosts, listSlugs, storedRevision, toPost } from "../../src/data/blog-store";
-import { publishedPrefix, writeRevision } from "../../src/data/blog-revision";
+import { blogStoreName, localBlogStore } from "../../data/blog-blobs";
+import { legacyPosts, listSlugs, storedRevision, toPost } from "../../data/blog-store";
+import { publishedPrefix, writeRevision } from "../../data/blog-revision";
 
 export function publishingStore() {
   const local = localBlogStore(blogStoreName);
   if (local) return local;
   if (import.meta.env.DEV) throw new Error("Start the local Blobs preview before editing.");
-  const siteID = getSecret("PUBLIC_SITE_ID");
-  const token = getSecret("NETLIFY_AUTH_TOKEN");
-  if (!siteID || !token) throw new Error("The publishing store is not configured.");
-  return getStore({ name: blogStoreName, siteID, token, consistency: "strong" });
+  return getStore({ name: blogStoreName, consistency: "strong" });
 }
 
 export function slugFromTitle(title: string) {

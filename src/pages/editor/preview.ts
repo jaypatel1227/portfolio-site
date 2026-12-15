@@ -1,6 +1,8 @@
 import type { APIRoute } from "astro";
-import { renderMarkdown } from "../../../src/data/blog-markdown";
-import { editorCredentials, isSignedIn } from "../access";
+import { renderMarkdown } from "../../data/blog-markdown";
+import { editorCredentials, isSignedIn } from "../../lib/blog-editor/access";
+
+export const prerender = false;
 
 export const POST: APIRoute = async ({ cookies, request, url }) => {
   if (!isSignedIn(cookies, editorCredentials(url))) return new Response(null, { status: 401 });

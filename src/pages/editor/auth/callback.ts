@@ -1,6 +1,8 @@
 import type { APIRoute } from "astro";
-import { editorCredentials, finishSignIn } from "../../access";
-import { githubUserId, oauthCookie, oauthCookieOptions, oauthVerifier } from "../../github-oauth";
+import { editorCredentials, finishSignIn } from "../../../lib/blog-editor/access";
+import { githubUserId, oauthCookie, oauthCookieOptions, oauthVerifier } from "../../../lib/blog-editor/github-oauth";
+
+export const prerender = false;
 
 export const GET: APIRoute = async ({ url, cookies }) => {
   const credentials = editorCredentials(url);
